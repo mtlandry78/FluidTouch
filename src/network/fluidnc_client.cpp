@@ -1167,7 +1167,11 @@ void FluidNCClient::parseStatusReport(const char* message) {
             if (currentStatus.sd_start_time_ms == 0) {
                 currentStatus.sd_start_time_ms = millis();
             }
-            currentStatus.sd_elapsed_ms = millis() - currentStatus.sd_start_time_ms;
+            uint32_t elapsed_ms = millis() - currentStatus.sd_start_time_ms;
+            if (currentStatus.state == STATE_HOLD || currentStatus.state == STATE_DOOR) {
+                currentStatus.sd_paused_ms += elapsed_ms - currentStatus.sd_elapsed_ms;
+            }
+            currentStatus.sd_elapsed_ms = elapsed_ms;
             
             LOG_PRINTF("[FluidNC] SD Progress: %.1f%% - %s (Elapsed: %lums)\n",
                           percent, currentStatus.sd_filename, currentStatus.sd_elapsed_ms);
@@ -1181,6 +1185,7 @@ void FluidNCClient::parseStatusReport(const char* message) {
         currentStatus.sd_percent = 0;
         currentStatus.sd_start_time_ms = 0;
         currentStatus.sd_elapsed_ms = 0;
+        currentStatus.sd_paused_ms = 0;
         currentStatus.sd_filename[0] = '\0';
     }
     

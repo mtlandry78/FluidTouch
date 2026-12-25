@@ -12,6 +12,23 @@ bool JobInfo::hasDetails() const {
     return bit[0] || has_size || seconds || file_number;
 }
 
+uint32_t JobInfo::estimateTotal(uint32_t elapsed_s, uint32_t paused_s, float percent, uint32_t planned_s) {
+    if (paused_s > elapsed_s) paused_s = elapsed_s;
+    float running = (float)(elapsed_s - paused_s);
+    float done = percent > 100.0f ? 1.0f : percent / 100.0f;
+    float total;
+    if (done > 0.001f) {
+        total = running / done;
+        if (planned_s) total = total * done + planned_s * (1.0f - done);
+    } else if (planned_s) {
+        total = (float)planned_s;
+    } else {
+        return 0;
+    }
+    if (total < running) total = running;
+    return paused_s + (uint32_t)total;
+}
+
 // Text of a "(KEY: text)" comment. Returns false if the line is something else.
 static bool commentValue(const char *line, const char *key, char *out, size_t size) {
     size_t key_len = strlen(key);

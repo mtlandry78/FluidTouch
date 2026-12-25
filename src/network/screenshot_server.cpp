@@ -1,6 +1,8 @@
 #include "network/screenshot_server.h"
 #include "config.h"
 #include "core/display_driver.h"
+#include "network/fluidnc_client.h"
+#include "network/router_control.h"
 #include <WiFi.h>
 #include <WebServer.h>
 #include <lvgl.h>
@@ -29,9 +31,31 @@ static void rgb565_to_rgb888(uint16_t rgb565, uint8_t* r, uint8_t* g, uint8_t* b
     *b |= (*b >> 5);
 }
 
+// Sending a screenshot holds up the main loop, and with it the touchscreen and STOP
+static const uint32_t SEND_TIMEOUT_MS = 10000;
+
+static bool machineBusy() {
+    const FluidNCStatus &status = FluidNCClient::getStatus();
+    if (status.is_sd_printing || RouterControl::state() == RouterControl::STATE_ON) return true;
+    switch (status.state) {
+        case STATE_IDLE:
+        case STATE_ALARM:
+        case STATE_SLEEP:
+        case STATE_DISCONNECTED:
+            return false;
+        default:
+            return true;
+    }
+}
+
 // Handle screenshot request
 static void handleScreenshot() {
     Serial.println("Screenshot requested...");
+
+    if (machineBusy()) {
+        server.send(503, "text/plain", "No screenshots while the machine is running or the router is on");
+        return;
+    }
     
     if (!display_driver_instance) {
         server.send(500, "text/plain", "Display driver not initialized");
@@ -137,7 +161,14 @@ static void handleScreenshot() {
     
     // Convert screenshot to BMP format and send
     // BMP is stored bottom-to-top, so start from last row
+    uint32_t started_ms = millis();
     for (int y = height - 1; y >= 0; y--) {
+        // A slow or vanished browser must not keep the screen frozen
+        if (!server.client().connected() || millis() - started_ms > SEND_TIMEOUT_MS) {
+            Serial.println("Screenshot stopped: browser gone or too slow");
+            server.client().stop();
+            break;
+        }
         memset(row_buffer, 0, row_size);
         
         for (uint32_t x = 0; x < width; x++) {
@@ -162,7 +193,7 @@ static void handleScreenshot() {
     free(header);
     free(row_buffer);
     
-    Serial.println("Screenshot BMP sent!");
+    Serial.println("Screenshot finished");
 }
 
 // Handle root page
@@ -201,6 +232,9 @@ static void handleRoot() {
     html += "    document.getElementById('imgContainer').appendChild(link);";
     html += "    link.textContent = 'Download Screenshot';";
     html += "    link.style.cssText = 'color: #00AA88; font-size: 18px; text-decoration: none;';";
+    html += "  };";
+    html += "  img.onerror = function() {";
+    html += "    document.getElementById('imgContainer').innerHTML = '<p>No screenshot. They are off while the machine is running or the router is on.</p>';";
     html += "  };";
     html += "  img.src = '/screenshot.bmp?t=' + Date.now();";
     html += "}";

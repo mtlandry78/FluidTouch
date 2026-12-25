@@ -21,7 +21,8 @@ public:
     static void updateWorkPosition(float x, float y, float z, float a = -9999.0f);
     static void updateMachineState(const char *state);
     static void updateConnectionStatus(bool machine_connected, bool wifi_connected);
-    static void updateFileProgress(bool is_printing, float percent, const char *filename, uint32_t elapsed_ms);
+    static void updateFileProgress(bool is_printing, float percent, const char *filename, uint32_t elapsed_ms,
+                                   uint32_t paused_ms, uint32_t planned_sec);
     
     // Dialog functions
     static void showMachineSelectConfirmDialog();

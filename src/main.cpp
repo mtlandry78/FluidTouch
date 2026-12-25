@@ -272,7 +272,8 @@ void loop()
 
             // Update file progress in status bar (UICommon) instead of status tab
             UICommon::updateFileProgress(status.is_sd_printing, status.sd_percent,
-                                        status.sd_filename, status.sd_elapsed_ms);
+                                        status.sd_filename, status.sd_elapsed_ms, status.sd_paused_ms,
+                                        JobScreen::plannedSeconds());
             
             // Update control buttons visibility based on machine state
             // (FluidNC reports Idle during a G4 dwell inside a file - keep STOP on screen)

@@ -335,6 +335,9 @@ Access live display at `http://[ESP32-IP]`
 - Debug layout issues
 - Share visual bugs
 
+Screenshots are refused (503) while the machine is running or the router is on,
+because sending one holds up the main loop and with it the touchscreen.
+
 ### Memory Monitoring
 
 **Check Heap:**

@@ -1,4 +1,5 @@
 #include "ui/ui_common.h"
+#include "ui/job_info.h"
 #include "ui/ui_tabs.h"
 #include "ui/ui_theme.h"
 #include "ui/machine_config.h"
@@ -1572,7 +1573,8 @@ void UICommon::checkStatePopups(int current_state, const char *last_message, con
     last_popup_state = current_state;
 }
 
-void UICommon::updateFileProgress(bool is_printing, float percent, const char *filename, uint32_t elapsed_ms) {
+void UICommon::updateFileProgress(bool is_printing, float percent, const char *filename, uint32_t elapsed_ms,
+                                  uint32_t paused_ms, uint32_t planned_sec) {
     if (!lbl_file_progress_container) return;
     
     if (is_printing) {
@@ -1629,9 +1631,8 @@ void UICommon::updateFileProgress(bool is_printing, float percent, const char *f
         }
         
         // Calculate and update estimated time (delta check - only update if changed by 1+ second)
-        if (lbl_estimated_time && percent > 0.1f) {
-            uint32_t estimated_total_sec = (uint32_t)((elapsed_sec / percent) * 100.0f);
-            
+        uint32_t estimated_total_sec = JobInfo::estimateTotal(elapsed_sec, paused_ms / 1000, percent, planned_sec);
+        if (lbl_estimated_time && estimated_total_sec > 0) {
             if (estimated_total_sec != last_estimated_sec) {
                 uint32_t est_hours = estimated_total_sec / 3600;
                 uint32_t est_minutes = (estimated_total_sec % 3600) / 60;
@@ -1666,6 +1667,7 @@ void UICommon::updateFileProgress(bool is_printing, float percent, const char *f
         last_percent = -1.0f;
         last_elapsed_sec = 0xFFFFFFFF;
         last_estimated_sec = 0xFFFFFFFF;
+        if (lbl_estimated_time) lv_label_set_text(lbl_estimated_time, "--:--");  // Until the next file has an estimate
     }
 }
 

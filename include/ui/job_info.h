@@ -28,6 +28,11 @@ struct JobInfo {
     void clear();
     void parseLine(const char *line);
     bool hasDetails() const;
+
+    // Total time of a running file, or 0 when nothing is known yet. Time spent
+    // paused is added as it is, not scaled up. `planned_s` is the file's own
+    // TIME (0 = none); it counts most at the start, when the percentage says little.
+    static uint32_t estimateTotal(uint32_t elapsed_s, uint32_t paused_s, float percent, uint32_t planned_s);
 };
 
 #endif // UI_JOB_INFO_H

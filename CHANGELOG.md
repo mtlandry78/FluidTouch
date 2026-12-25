@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Jogs and probes always state their units. After a file in inches (G20), a 10 mm jog could move 10 inches
 - Probing with thickness 0 sets the zero. It used to touch off without setting it
 - Pause and STOP stay on screen while a file is in a dwell (G4)
+- The estimated time no longer grows out of proportion after a pause, and uses the file's own run time when it has one
+- Screenshots are refused while the machine is running or the router is on. Sending one freezes the touchscreen, STOP included. A slow browser can hold the screen for 10 seconds at most
 
 ## [1.1.0] - 2026-10-10
 

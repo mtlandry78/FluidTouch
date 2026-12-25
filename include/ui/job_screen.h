@@ -16,6 +16,9 @@ public:
     static bool hasNext() { return next_path[0] != '\0'; }
     static void openNext();
 
+    // Planned run time of the file started here, or 0 when unknown
+    static uint32_t plannedSeconds() { return tracking && !tracking_trace ? info.seconds : 0; }
+
 private:
     static void close();
     static void show();         // Build the dialog

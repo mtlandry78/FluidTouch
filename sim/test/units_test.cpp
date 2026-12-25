@@ -130,6 +130,17 @@ static void testJobInfo() {
     check(!info.has_size && info.output_on == -1, "nonsense is ignored");
 }
 
+static void testEstimate() {
+    check(JobInfo::estimateTotal(5, 5, 0, 0) == 0, "no estimate while paused at the start");
+    check(JobInfo::estimateTotal(120, 120, 0.05f, 870) == 990, "planned time plus the pause");
+    check(JobInfo::estimateTotal(160, 60, 50, 0) == 260, "a pause is not scaled up");
+    check(JobInfo::estimateTotal(100, 0, 50, 0) == 200, "no pause");
+    check(JobInfo::estimateTotal(100, 0, 50, 300) == 250, "halfway between planned and measured");
+    check(JobInfo::estimateTotal(400, 0, 100, 300) == 400, "done");
+    check(JobInfo::estimateTotal(400, 0, 1, 100) >= 400, "never less than the time already run");
+    check(JobInfo::estimateTotal(10, 20, 50, 0) == 10, "more pause than time");
+}
+
 static void testRouterLines() {
     int number, gpio;
     bool low, high;
@@ -151,6 +162,7 @@ int main() {
     g_data_dir = (std::filesystem::temp_directory_path() / "fluidtouch_units_test").string();
     testUnits();
     testJobInfo();
+    testEstimate();
     testRouterLines();
     printf(failures ? "%d FAILED\n" : "All passed\n", failures);
     return failures ? 1 : 0;

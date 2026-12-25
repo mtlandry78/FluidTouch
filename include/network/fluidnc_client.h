@@ -79,6 +79,7 @@ struct FluidNCStatus {
     char sd_filename[64];       // Current file being run
     uint32_t sd_start_time_ms;  // Timestamp when file started (millis())
     uint32_t sd_elapsed_ms;     // Elapsed time since file started
+    uint32_t sd_paused_ms;      // Part of it spent in Hold or Door
     
     // Connection status
     bool is_connected;
@@ -99,7 +100,7 @@ struct FluidNCStatus {
                      wco_x(0), wco_y(0), wco_z(0), wco_a(0),
                      feed_rate(0), feed_override(100), rapid_override(100),
                      spindle_speed(0), spindle_override(100),
-                     is_sd_printing(false), sd_percent(0), sd_start_time_ms(0), sd_elapsed_ms(0),
+                     is_sd_printing(false), sd_percent(0), sd_start_time_ms(0), sd_elapsed_ms(0), sd_paused_ms(0),
                      is_connected(false), last_update_ms(0),
                      pin_limit_x(false), pin_limit_y(false), pin_limit_z(false), pin_limit_a(false),
                      pin_probe(false) {
