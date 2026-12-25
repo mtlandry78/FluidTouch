@@ -1,6 +1,8 @@
 #include "ui/tabs/ui_tab_main.h"
 #include "ui/ui_theme.h"
 #include "ui/ui_common.h"
+#include "ui/units.h"
+#include "network/router_control.h"
 #include "ui/wcs_config.h"
 #include "ui/tabs/settings/ui_tab_settings_jog.h"
 #include "ui/machine_config.h"
@@ -127,7 +129,7 @@ void UITabMain::create(lv_obj_t *tab) {
     loadStepValues();
 
     lv_obj_t *jog_label = lv_label_create(tab);
-    lv_label_set_text(jog_label, "JOG STEP (mm)");
+    lv_label_set_text(jog_label, Units::imperial() ? "JOG STEP" : "JOG STEP (mm)");
     lv_obj_set_style_text_font(jog_label, &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_color(jog_label, UITheme::TEXT_DISABLED, 0);
     lv_obj_set_pos(jog_label, left_x, 100);
@@ -143,7 +145,7 @@ void UITabMain::create(lv_obj_t *tab) {
         lv_obj_set_pos(btn, left_x + i * (step_w + step_gap), 122);
         lv_obj_t *lbl = lv_label_create(btn);
         char buf[16];
-        snprintf(buf, sizeof(buf), "%g", step_values[i]);
+        Units::formatStep(buf, sizeof(buf), step_values[i]);
         lv_label_set_text(lbl, buf);
         lv_obj_set_style_text_font(lbl, &lv_font_montserrat_18, 0);
         lv_obj_center(lbl);
@@ -314,7 +316,7 @@ void UITabMain::onJogClicked(lv_event_t *e) {
     if (!FluidNCClient::isConnected()) return;
     int direction = (int)(intptr_t)lv_event_get_user_data(e);
     char cmd[64];
-    snprintf(cmd, sizeof(cmd), "$J=G91 X%.3f F%d\n",
+    snprintf(cmd, sizeof(cmd), "$J=G91 G21 X%.4f F%d\n",
              direction * step_values[step_index], UITabSettingsJog::getDefaultXYFeed());
     Serial.printf("[Main] Jog: %s", cmd);
     FluidNCClient::sendCommand(cmd);
@@ -367,7 +369,7 @@ void UITabMain::refreshSavedButtons() {
         if (!saved_buttons[i]) continue;
         if (i < saved_count) {
             char buf[20];
-            snprintf(buf, sizeof(buf), "%.3f", saved_positions[i]);
+            Units::format(buf, sizeof(buf), saved_positions[i]);
             lv_label_set_text(lv_obj_get_child(saved_buttons[i], 0), buf);
             lv_obj_clear_flag(saved_buttons[i], LV_OBJ_FLAG_HIDDEN);
         } else {
@@ -397,7 +399,7 @@ void UITabMain::updateSavedHighlight() {
 void UITabMain::goToWorkX(float x) {
     if (!FluidNCClient::isConnected()) return;
     char cmd[64];
-    snprintf(cmd, sizeof(cmd), "$J=X%.3f F%d\n", x, UITabSettingsJog::getDefaultXYFeed());
+    snprintf(cmd, sizeof(cmd), "$J=G90 G21 X%.3f F%d\n", x, UITabSettingsJog::getDefaultXYFeed());
     Serial.printf("[Main] Go to saved position: %s", cmd);
     FluidNCClient::sendCommand(cmd);
 }
@@ -557,7 +559,7 @@ void UITabMain::updateWorkPosition(float x, float y, float z, float a) {
     if (x <= -9999.0f) {
         lv_textarea_set_text(lbl_wpos_x, "----.---");
     } else {
-        snprintf(buf, sizeof(buf), "%.3f", x);
+        Units::format(buf, sizeof(buf), x);
         lv_textarea_set_text(lbl_wpos_x, buf);
     }
     last_wpos_x = x;
@@ -571,7 +573,7 @@ void UITabMain::updateMachinePosition(float x, float y, float z, float a) {
     if (x <= -9999.0f) {
         lv_textarea_set_text(lbl_mpos_x, "----.---");
     } else {
-        snprintf(buf, sizeof(buf), "%.3f", x);
+        Units::format(buf, sizeof(buf), x);
         lv_textarea_set_text(lbl_mpos_x, buf);
     }
     last_mpos_x = x;
@@ -646,7 +648,23 @@ void UITabMain::position_field_event_handler(lv_event_t *e) {
             }
 
             lv_obj_t *btn_clear = lv_button_create(keyboard);
-            lv_obj_set_size(btn_clear, (btn_width * 2) + gap, btn_height);
+            // In feet and inches, half of the CLEAR key becomes a foot mark
+            bool foot_key = Units::mode() == Units::FEET_INCHES;
+            lv_obj_set_size(btn_clear, foot_key ? btn_width : (btn_width * 2) + gap, btn_height);
+            if (foot_key) {
+                lv_obj_t *btn_foot = lv_button_create(keyboard);
+                lv_obj_set_size(btn_foot, btn_width, btn_height);
+                lv_obj_set_pos(btn_foot, btn_width + gap, (btn_height * 4) + (gap * 4));
+                lv_obj_set_style_bg_color(btn_foot, UITheme::BG_MEDIUM, 0);
+                lv_obj_clear_flag(btn_foot, LV_OBJ_FLAG_CLICK_FOCUSABLE);
+                lv_obj_t *lbl_foot = lv_label_create(btn_foot);
+                lv_label_set_text(lbl_foot, "' ft");
+                lv_obj_set_style_text_font(lbl_foot, &lv_font_montserrat_24, 0);
+                lv_obj_center(lbl_foot);
+                lv_obj_add_event_cb(btn_foot, [](lv_event_t *e) {
+                    if (active_textarea) lv_textarea_add_text(active_textarea, "' ");
+                }, LV_EVENT_CLICKED, NULL);
+            }
             lv_obj_set_pos(btn_clear, 0, (btn_height * 4) + (gap * 4));
             lv_obj_set_style_bg_color(btn_clear, lv_color_hex(0xFF6600), 0);
             lv_obj_clear_flag(btn_clear, LV_OBJ_FLAG_CLICK_FOCUSABLE);
@@ -777,9 +795,8 @@ void UITabMain::keyboard_event_handler(lv_event_t *e) {
             const char *axis_id = (const char*)lv_obj_get_user_data(active_textarea);
             const char *value_str = lv_textarea_get_text(active_textarea);
 
-            char *endptr;
-            float value = strtof(value_str, &endptr);
-            if (endptr == value_str || *endptr != '\0') {
+            float value;
+            if (!Units::parse(value_str, &value)) {
                 showValidationError("Invalid number entered");
                 return;
             }
@@ -788,10 +805,10 @@ void UITabMain::keyboard_event_handler(lv_event_t *e) {
             int feed_rate = UITabSettingsJog::getDefaultXYFeed();
 
             if (axis_id[0] == 'W') {
-                snprintf(command, sizeof(command), "$J=X%.3f F%d\n", value, feed_rate);
+                snprintf(command, sizeof(command), "$J=G90 G21 X%.3f F%d\n", value, feed_rate);
                 Serial.printf("[Main] Jogging to work X position: %s", command);
             } else if (axis_id[0] == 'M') {
-                snprintf(command, sizeof(command), "$J=G53 X%.3f F%d\n", value, feed_rate);
+                snprintf(command, sizeof(command), "$J=G90 G21 G53 X%.3f F%d\n", value, feed_rate);
                 Serial.printf("[Main] Jogging to machine X position: %s", command);
             }
 
@@ -860,6 +877,5 @@ void UITabMain::onQuickStopClicked(lv_event_t *e) {
         Serial.println("[Main] Not connected to FluidNC");
         return;
     }
-    Serial.println("[Main] Sending Quick Stop (feed hold !)");
-    FluidNCClient::sendCommand("!");
+    RouterControl::stop();
 }

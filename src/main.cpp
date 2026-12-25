@@ -9,7 +9,10 @@
 #include "core/power_manager.h"      // Power management module
 #include "network/screenshot_server.h"  // Screenshot web server
 #include "network/fluidnc_client.h"     // FluidNC WebSocket client
+#include "network/router_control.h"     // Router on a FluidNC user output, STOP
 #include "ui/ui_theme.h"        // UI theme colors
+#include "ui/job_screen.h"      // Job details before Play, bit changes
+#include "ui/units.h"           // Units for lengths and feed rates
 #include "ui/ui_splash.h"       // Splash screen module
 #include "ui/ui_machine_select.h" // Machine selection screen
 #include "ui/ui_common.h"       // UI common components (status bar)
@@ -122,6 +125,9 @@ void setup()
         ESP.restart();
     }
 
+    // Units are needed as soon as the UI is built
+    Units::load();
+
     // Show splash screen
     Serial.println("Showing splash screen...");
     UISplash::show(displayDriver.getDisplay());
@@ -179,6 +185,9 @@ void loop()
     // Handle FluidNC client WebSocket events
     FluidNCClient::loop();
     
+    // Finish a pending STOP and keep track of the router output
+    RouterControl::loop();
+    
     // Check for connection timeout (non-blocking)
     UICommon::checkConnectionTimeout();
     
@@ -230,7 +239,10 @@ void loop()
             UICommon::updateWorkPosition(status.wpos_x, status.wpos_y, status.wpos_z, status.wpos_a);
 
             // Check for HOLD/ALARM state and show popups if needed
-            UICommon::checkStatePopups(status.state, status.last_message, status.alarm_message);
+            // (a STOP passes through HOLD on its way to the reset - nothing to resume there)
+            if (!RouterControl::isStopping()) {
+                UICommon::checkStatePopups(status.state, status.last_message, status.alarm_message);
+            }
 
             // Update Control Actions pause/resume button based on machine state
             UITabControlActions::updatePauseButton(status.state);
@@ -263,7 +275,11 @@ void loop()
                                         status.sd_filename, status.sd_elapsed_ms);
             
             // Update control buttons visibility based on machine state
-            UITabStatus::updateControlButtons(status.state);
+            // (FluidNC reports Idle during a G4 dwell inside a file - keep STOP on screen)
+            UITabStatus::updateControlButtons(
+                status.is_sd_printing && status.state == STATE_IDLE ? STATE_RUN : status.state);
+            UITabStatus::updateRouter();
+            JobScreen::update();
             
             // Update Macros tab progress (only when a macro from that tab is running)
             static bool macro_print_started = false;  // Track if SD print actually started

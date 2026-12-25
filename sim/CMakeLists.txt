@@ -175,6 +175,19 @@ target_compile_definitions(xmodem_sender_test PRIVATE ${FT_DEFINES})
 target_compile_options(xmodem_sender_test PRIVATE -funsigned-char -Wall -Wno-unused-function
     "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include ${FT_CXX_FORCE_INCLUDE}>")
 
+# Units, job details and router reply parsing (see sim/test/units_test.cpp)
+add_executable(units_test
+    "${SIM_DIR}/test/units_test.cpp"
+    "${SIM_DIR}/src/arduino_core.cpp"
+    "${SIM_DIR}/src/preferences.cpp"
+    "${FT_ROOT}/src/network/router_control_parse.cpp"
+    "${FT_ROOT}/src/ui/job_info.cpp"
+    "${FT_ROOT}/src/ui/units.cpp")
+target_include_directories(units_test PRIVATE ${FT_INCLUDE_DIRS})
+target_compile_definitions(units_test PRIVATE ${FT_DEFINES})
+target_compile_options(units_test PRIVATE -funsigned-char -Wall -Wno-unused-function
+    "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include ${FT_CXX_FORCE_INCLUDE}>")
+
 if(WIN32)
     target_link_libraries(fluidtouch_sim PRIVATE ws2_32 iphlpapi)
     target_link_libraries(espnow_link_test PRIVATE ws2_32)

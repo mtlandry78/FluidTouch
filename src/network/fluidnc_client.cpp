@@ -1,4 +1,5 @@
 #include "network/fluidnc_client.h"
+#include "network/router_control.h"
 #include "network/xmodem_sender.h"
 #include "ui/ui_common.h"
 #include "ui/tabs/control/ui_tab_control_probe.h"
@@ -734,6 +735,9 @@ static const char* alarmCodeToDescription(int code) {
         case 13: return "Hard Stop.";
         case 14: return "Unhomed - machine needs to be homed ($H).";
         case 15: return "Initialization Alarm.";
+        case 16: return "Expander Reset - an I/O expander restarted.";
+        case 17: return "G-code Error - the file has a line FluidNC can't run.";
+        case 18: return "Probe Hard Limit - the probe touched while it wasn't probing.";
         default: return nullptr;
     }
 }
@@ -853,7 +857,19 @@ void FluidNCClient::flushLineBuffer() {
     handleLine(line.c_str());
 }
 
+uint32_t FluidNCClient::faults = 0;
+
+void FluidNCClient::countFault(const char* line) {
+    if (strncmp(line, "error:", 6) == 0 || strncmp(line, "ALARM:", 6) == 0 ||
+        strncmp(line, "Grbl ", 5) == 0) {
+        faults++;
+    }
+}
+
 void FluidNCClient::handleLine(const char* payload) {
+    if (RouterControl::handleLine(payload)) return;
+    countFault(payload);
+    
     // Only log non-status messages to reduce serial spam
     if (payload[0] != '<') {
         LOG_PRINTF("[FluidNC] Received: %s\n", payload);
@@ -1020,6 +1036,10 @@ void FluidNCClient::parseStatusReport(const char* message) {
     } else if (strstr(message, "<Sleep")) {
         newState = STATE_SLEEP;
     }
+    
+    // Number after the state: "<Hold:0|" (stopped) or "<Hold:1|" (still slowing down)
+    size_t state_len = strcspn(message, ":|>");
+    currentStatus.substate = (message[state_len] == ':') ? atoi(message + state_len + 1) : -1;
     
     // Detect state change to IDLE from HOLD or RUN - retry auto-reporting
     if (newState == STATE_IDLE && (previousState == STATE_HOLD || previousState == STATE_RUN)) {
@@ -1381,6 +1401,9 @@ void FluidNCClient::extractString(const char* str, const char* key, char* dest, 
 }
 
 void FluidNCClient::processUartLine(char* line) {
+    if (RouterControl::handleLine(line)) return;
+    countFault(line);
+    
     const char* payload = line;
 
     // FluidNC (4.1.1+) repeats [MSG:RST] once a second after it starts, until

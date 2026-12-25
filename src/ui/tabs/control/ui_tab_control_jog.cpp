@@ -2,6 +2,7 @@
 #include "ui/tabs/settings/ui_tab_settings_jog.h"
 #include "ui/ui_theme.h"
 #include "ui/ui_common.h"
+#include "ui/units.h"
 #include "network/fluidnc_client.h"
 #include <Arduino.h>
 
@@ -80,6 +81,11 @@ void UITabControlJog::create(lv_obj_t *tab) {
     // Find closest step indices
     xy_current_step_index = findClosestStepIndex(xy_step_values, xy_step_count, xy_current_step);
     z_current_step_index = findClosestStepIndex(z_step_values, z_step_count, z_current_step);
+    if (Units::imperial()) {
+        // The default step in mm isn't one of the inch steps
+        xy_current_step = xy_step_values[xy_current_step_index];
+        z_current_step = z_step_values[z_current_step_index];
+    }
 
     // Load A-axis defaults if enabled
     if (UICommon::isAAxisEnabled()) {
@@ -129,7 +135,7 @@ void UITabControlJog::create(lv_obj_t *tab) {
         
         lv_obj_t *lbl = lv_label_create(btn_step);
         char label_buf[12];
-        formatStepValue(xy_step_values[i], label_buf, sizeof(label_buf));
+        Units::formatStep(label_buf, sizeof(label_buf), xy_step_values[i]);
         lv_label_set_text(lbl, label_buf);
         lv_obj_set_style_text_font(lbl, &lv_font_montserrat_14, 0);
         lv_obj_center(lbl);
@@ -238,7 +244,7 @@ void UITabControlJog::create(lv_obj_t *tab) {
     // XY Feedrate value (plain text label) - load from settings
     xy_feedrate_label = lv_label_create(tab);
     char xy_feed_buf[16];
-    snprintf(xy_feed_buf, sizeof(xy_feed_buf), "%d", xy_current_feed);
+    Units::formatFeed(xy_feed_buf, sizeof(xy_feed_buf), xy_current_feed);
     lv_label_set_text(xy_feedrate_label, xy_feed_buf);
     lv_obj_set_style_text_font(xy_feedrate_label, &lv_font_montserrat_14, 0);
     lv_obj_set_pos(xy_feedrate_label, 155, 280);
@@ -247,7 +253,7 @@ void UITabControlJog::create(lv_obj_t *tab) {
     update_xy_step_display();
     
     lv_obj_t *xy_feed_unit = lv_label_create(tab);
-    lv_label_set_text(xy_feed_unit, "mm/min");
+    lv_label_set_text(xy_feed_unit, Units::feedUnit());
     lv_obj_set_style_text_font(xy_feed_unit, &lv_font_montserrat_14, 0);
     lv_obj_set_pos(xy_feed_unit, 205, 280);
     
@@ -257,7 +263,7 @@ void UITabControlJog::create(lv_obj_t *tab) {
     lv_obj_set_pos(btn_xy_minus1000, 85, 300);
     lv_obj_add_event_cb(btn_xy_minus1000, xy_feedrate_adj_event_cb, LV_EVENT_CLICKED, (void*)(intptr_t)-1000);
     lv_obj_t *lbl_xy_minus1000 = lv_label_create(btn_xy_minus1000);
-    lv_label_set_text(lbl_xy_minus1000, "-1000");
+    lv_label_set_text(lbl_xy_minus1000, Units::imperial() ? "-50" : "-1000");
     lv_obj_set_style_text_font(lbl_xy_minus1000, &lv_font_montserrat_14, 0);
     lv_obj_center(lbl_xy_minus1000);
     
@@ -266,7 +272,7 @@ void UITabControlJog::create(lv_obj_t *tab) {
     lv_obj_set_pos(btn_xy_minus100, 145, 300);
     lv_obj_add_event_cb(btn_xy_minus100, xy_feedrate_adj_event_cb, LV_EVENT_CLICKED, (void*)(intptr_t)-100);
     lv_obj_t *lbl_xy_minus100 = lv_label_create(btn_xy_minus100);
-    lv_label_set_text(lbl_xy_minus100, "-100");
+    lv_label_set_text(lbl_xy_minus100, Units::imperial() ? "-5" : "-100");
     lv_obj_set_style_text_font(lbl_xy_minus100, &lv_font_montserrat_14, 0);
     lv_obj_center(lbl_xy_minus100);
     
@@ -275,7 +281,7 @@ void UITabControlJog::create(lv_obj_t *tab) {
     lv_obj_set_pos(btn_xy_plus100, 205, 300);
     lv_obj_add_event_cb(btn_xy_plus100, xy_feedrate_adj_event_cb, LV_EVENT_CLICKED, (void*)(intptr_t)100);
     lv_obj_t *lbl_xy_plus100 = lv_label_create(btn_xy_plus100);
-    lv_label_set_text(lbl_xy_plus100, "+100");
+    lv_label_set_text(lbl_xy_plus100, Units::imperial() ? "+5" : "+100");
     lv_obj_set_style_text_font(lbl_xy_plus100, &lv_font_montserrat_14, 0);
     lv_obj_center(lbl_xy_plus100);
     
@@ -284,7 +290,7 @@ void UITabControlJog::create(lv_obj_t *tab) {
     lv_obj_set_pos(btn_xy_plus1000, 265, 300);
     lv_obj_add_event_cb(btn_xy_plus1000, xy_feedrate_adj_event_cb, LV_EVENT_CLICKED, (void*)(intptr_t)1000);
     lv_obj_t *lbl_xy_plus1000 = lv_label_create(btn_xy_plus1000);
-    lv_label_set_text(lbl_xy_plus1000, "+1000");
+    lv_label_set_text(lbl_xy_plus1000, Units::imperial() ? "+50" : "+1000");
     lv_obj_set_style_text_font(lbl_xy_plus1000, &lv_font_montserrat_14, 0);
     lv_obj_center(lbl_xy_plus1000);
     
@@ -342,7 +348,7 @@ void UITabControlJog::create(lv_obj_t *tab) {
         
         lv_obj_t *lbl = lv_label_create(btn_step);
         char label_buf[12];
-        formatStepValue(z_step_values[i], label_buf, sizeof(label_buf));
+        Units::formatStep(label_buf, sizeof(label_buf), z_step_values[i]);
         lv_label_set_text(lbl, label_buf);
         lv_obj_set_style_text_font(lbl, &lv_font_montserrat_14, 0);
         lv_obj_center(lbl);
@@ -394,7 +400,7 @@ void UITabControlJog::create(lv_obj_t *tab) {
     // Z Feedrate value (plain text label) - load from settings
     z_feedrate_label = lv_label_create(tab);
     char z_feed_buf[16];
-    snprintf(z_feed_buf, sizeof(z_feed_buf), "%d", z_current_feed);
+    Units::formatFeed(z_feed_buf, sizeof(z_feed_buf), z_current_feed);
     lv_label_set_text(z_feedrate_label, z_feed_buf);
     lv_obj_set_style_text_font(z_feedrate_label, &lv_font_montserrat_14, 0);
     lv_obj_set_pos(z_feedrate_label, 460, 280);
@@ -403,7 +409,7 @@ void UITabControlJog::create(lv_obj_t *tab) {
     update_z_step_display();
 
     z_feed_unit = lv_label_create(tab);
-    lv_label_set_text(z_feed_unit, "mm/min");
+    lv_label_set_text(z_feed_unit, Units::feedUnit());
     lv_obj_set_style_text_font(z_feed_unit, &lv_font_montserrat_14, 0);
     lv_obj_set_pos(z_feed_unit, 505, 280);
 
@@ -413,7 +419,7 @@ void UITabControlJog::create(lv_obj_t *tab) {
     lv_obj_set_pos(btn_z_minus1000, 395, 300);
     lv_obj_add_event_cb(btn_z_minus1000, z_feedrate_adj_event_cb, LV_EVENT_CLICKED, (void*)(intptr_t)-1000);
     lv_obj_t *lbl_z_minus1000 = lv_label_create(btn_z_minus1000);
-    lv_label_set_text(lbl_z_minus1000, "-1000");
+    lv_label_set_text(lbl_z_minus1000, Units::imperial() ? "-50" : "-1000");
     lv_obj_set_style_text_font(lbl_z_minus1000, &lv_font_montserrat_14, 0);
     lv_obj_center(lbl_z_minus1000);
 
@@ -422,7 +428,7 @@ void UITabControlJog::create(lv_obj_t *tab) {
     lv_obj_set_pos(btn_z_minus100, 455, 300);
     lv_obj_add_event_cb(btn_z_minus100, z_feedrate_adj_event_cb, LV_EVENT_CLICKED, (void*)(intptr_t)-100);
     lv_obj_t *lbl_z_minus100 = lv_label_create(btn_z_minus100);
-    lv_label_set_text(lbl_z_minus100, "-100");
+    lv_label_set_text(lbl_z_minus100, Units::imperial() ? "-5" : "-100");
     lv_obj_set_style_text_font(lbl_z_minus100, &lv_font_montserrat_14, 0);
     lv_obj_center(lbl_z_minus100);
 
@@ -431,7 +437,7 @@ void UITabControlJog::create(lv_obj_t *tab) {
     lv_obj_set_pos(btn_z_plus100, 515, 300);
     lv_obj_add_event_cb(btn_z_plus100, z_feedrate_adj_event_cb, LV_EVENT_CLICKED, (void*)(intptr_t)100);
     lv_obj_t *lbl_z_plus100 = lv_label_create(btn_z_plus100);
-    lv_label_set_text(lbl_z_plus100, "+100");
+    lv_label_set_text(lbl_z_plus100, Units::imperial() ? "+5" : "+100");
     lv_obj_set_style_text_font(lbl_z_plus100, &lv_font_montserrat_14, 0);
     lv_obj_center(lbl_z_plus100);
 
@@ -440,7 +446,7 @@ void UITabControlJog::create(lv_obj_t *tab) {
     lv_obj_set_pos(btn_z_plus1000, 575, 300);
     lv_obj_add_event_cb(btn_z_plus1000, z_feedrate_adj_event_cb, LV_EVENT_CLICKED, (void*)(intptr_t)1000);
     lv_obj_t *lbl_z_plus1000 = lv_label_create(btn_z_plus1000);
-    lv_label_set_text(lbl_z_plus1000, "+1000");
+    lv_label_set_text(lbl_z_plus1000, Units::imperial() ? "+50" : "+1000");
     lv_obj_set_style_text_font(lbl_z_plus1000, &lv_font_montserrat_14, 0);
     lv_obj_center(lbl_z_plus1000);
     
@@ -631,11 +637,8 @@ void UITabControlJog::update_xy_step_display() {
     if (xy_step_display_label != nullptr && xy_feedrate_label != nullptr) {
         const char *feedrate_text = lv_label_get_text(xy_feedrate_label);
         char buf[32];
-        if (xy_current_step < 1.0f) {
-            snprintf(buf, sizeof(buf), "S:%.1f\nF:%s", xy_current_step, feedrate_text);
-        } else {
-            snprintf(buf, sizeof(buf), "S:%.0f\nF:%s", xy_current_step, feedrate_text);
-        }
+        char step[12];
+        snprintf(buf, sizeof(buf), "S:%s\nF:%s", Units::formatStep(step, sizeof(step), xy_current_step), feedrate_text);
         lv_label_set_text(xy_step_display_label, buf);
     }
 }
@@ -645,11 +648,8 @@ void UITabControlJog::update_z_step_display() {
     if (z_step_display_label != nullptr && z_feedrate_label != nullptr) {
         const char *feedrate_text = lv_label_get_text(z_feedrate_label);
         char buf[32];
-        if (z_current_step < 1.0f) {
-            snprintf(buf, sizeof(buf), "S:%.1f\nF:%s", z_current_step, feedrate_text);
-        } else {
-            snprintf(buf, sizeof(buf), "S:%.0f\nF:%s", z_current_step, feedrate_text);
-        }
+        char step[12];
+        snprintf(buf, sizeof(buf), "S:%s\nF:%s", Units::formatStep(step, sizeof(step), z_current_step), feedrate_text);
         lv_label_set_text(z_step_display_label, buf);
     }
 }
@@ -684,22 +684,26 @@ void UITabControlJog::update_z_step_button_styles() {
     }
 }
 
+// The feed buttons step by 100/1000 mm/min, or by 5/50 in/min
+static int adjustFeed(int feed, int adjustment) {
+    if (!Units::imperial()) return feed + adjustment;
+    return (int)lroundf((roundf(feed / 25.4f) + adjustment / 20) * 25.4f);
+}
+
 // XY Feedrate adjustment button event handler
 void UITabControlJog::xy_feedrate_adj_event_cb(lv_event_t *e) {
     int adjustment = (int)(intptr_t)lv_event_get_user_data(e);
     
     if (xy_feedrate_label != nullptr) {
-        const char *current_text = lv_label_get_text(xy_feedrate_label);
-        int current_value = atoi(current_text);
-        int new_value = current_value + adjustment;
+        int new_value = adjustFeed(xy_current_feed, adjustment);
         
         // Clamp to reasonable range (100-10000 mm/min)
         if (new_value < 100) new_value = 100;
         if (new_value > 10000) new_value = 10000;
         
+        xy_current_feed = new_value;
         char buf[16];
-        snprintf(buf, sizeof(buf), "%d", new_value);
-        lv_label_set_text(xy_feedrate_label, buf);
+        lv_label_set_text(xy_feedrate_label, Units::formatFeed(buf, sizeof(buf), new_value));
         
         // Update the center display to show new feedrate
         update_xy_step_display();
@@ -713,17 +717,15 @@ void UITabControlJog::z_feedrate_adj_event_cb(lv_event_t *e) {
     int adjustment = (int)(intptr_t)lv_event_get_user_data(e);
     
     if (z_feedrate_label != nullptr) {
-        const char *current_text = lv_label_get_text(z_feedrate_label);
-        int current_value = atoi(current_text);
-        int new_value = current_value + adjustment;
+        int new_value = adjustFeed(z_current_feed, adjustment);
         
         // Clamp to reasonable range (50-5000 mm/min)
         if (new_value < 50) new_value = 50;
         if (new_value > 5000) new_value = 5000;
         
+        z_current_feed = new_value;
         char buf[16];
-        snprintf(buf, sizeof(buf), "%d", new_value);
-        lv_label_set_text(z_feedrate_label, buf);
+        lv_label_set_text(z_feedrate_label, Units::formatFeed(buf, sizeof(buf), new_value));
         
         // Update the center display to show new feedrate
         update_z_step_display();
@@ -742,8 +744,7 @@ void UITabControlJog::xy_jog_button_event_cb(lv_event_t *e) {
     int button_index = (int)(intptr_t)lv_event_get_user_data(e);
     
     // Get current feedrate
-    const char *feedrate_text = lv_label_get_text(xy_feedrate_label);
-    int feedrate = atoi(feedrate_text);
+    int feedrate = xy_current_feed;
     
     // Map button index to X/Y movement
     // 0=NW, 1=N, 2=NE, 3=W, 4=center(skip), 5=E, 6=SW, 7=S, 8=SE
@@ -784,13 +785,13 @@ void UITabControlJog::xy_jog_button_event_cb(lv_event_t *e) {
     char jog_cmd[64];
     if (x_move != 0 && y_move != 0) {
         // Diagonal move
-        snprintf(jog_cmd, sizeof(jog_cmd), "$J=G91 X%.3f Y%.3f F%d\n", x_move, y_move, feedrate);
+        snprintf(jog_cmd, sizeof(jog_cmd), "$J=G91 G21 X%.4f Y%.4f F%d\n", x_move, y_move, feedrate);
     } else if (x_move != 0) {
         // X only
-        snprintf(jog_cmd, sizeof(jog_cmd), "$J=G91 X%.3f F%d\n", x_move, feedrate);
+        snprintf(jog_cmd, sizeof(jog_cmd), "$J=G91 G21 X%.4f F%d\n", x_move, feedrate);
     } else if (y_move != 0) {
         // Y only
-        snprintf(jog_cmd, sizeof(jog_cmd), "$J=G91 Y%.3f F%d\n", y_move, feedrate);
+        snprintf(jog_cmd, sizeof(jog_cmd), "$J=G91 G21 Y%.4f F%d\n", y_move, feedrate);
     }
     
     Serial.printf("[Jog] XY Jog: %s", jog_cmd);
@@ -807,15 +808,14 @@ void UITabControlJog::z_jog_button_event_cb(lv_event_t *e) {
     int direction = (int)(intptr_t)lv_event_get_user_data(e);  // +1 for up, -1 for down
     
     // Get current feedrate
-    const char *feedrate_text = lv_label_get_text(z_feedrate_label);
-    int feedrate = atoi(feedrate_text);
+    int feedrate = z_current_feed;
     
     // Calculate Z movement
     float z_move = z_current_step * direction;
     
     // Build jog command: $J=G91 Z[z] F[feedrate]
     char jog_cmd[64];
-    snprintf(jog_cmd, sizeof(jog_cmd), "$J=G91 Z%.3f F%d\n", z_move, feedrate);
+    snprintf(jog_cmd, sizeof(jog_cmd), "$J=G91 G21 Z%.4f F%d\n", z_move, feedrate);
     
     Serial.printf("[Jog] Z Jog: %s", jog_cmd);
     FluidNCClient::sendCommand(jog_cmd);
@@ -1052,7 +1052,7 @@ void UITabControlJog::a_jog_button_event_cb(lv_event_t *e) {
 
     // Build jog command: $J=G91 A[value] F[feedrate]
     char cmd[64];
-    snprintf(cmd, sizeof(cmd), "$J=G91 A%.3f F%d\n", a_move, feedrate);
+    snprintf(cmd, sizeof(cmd), "$J=G91 G21 A%.4f F%d\n", a_move, feedrate);
 
     Serial.printf("[Jog] A-axis: %s", cmd);
     FluidNCClient::sendCommand(cmd);
@@ -1119,30 +1119,41 @@ void UITabControlJog::update_a_step_display() {
 
 // Parse comma-separated step values from settings
 void UITabControlJog::parseStepValues() {
-    // Parse XY step values
-    const char* xy_steps_str = UITabSettingsJog::getXYSteps();
-    xy_step_count = 0;
-    char xy_buffer[64];
-    strncpy(xy_buffer, xy_steps_str, sizeof(xy_buffer) - 1);
-    xy_buffer[sizeof(xy_buffer) - 1] = '\0';
+    // The configured steps are in mm. In inches, use steps that make sense there.
+    if (Units::imperial()) {
+        static const float xy_inches[] = {12, 1, 0.25f, 0.0625f, 0.01f};
+        static const float z_inches[] = {1, 0.25f, 0.0625f, 0.01f, 0.001f};
+        xy_step_count = z_step_count = 5;
+        for (int i = 0; i < 5; i++) {
+            xy_step_values[i] = xy_inches[i] * 25.4f;
+            z_step_values[i] = z_inches[i] * 25.4f;
+        }
+    } else {
+        // Parse XY step values
+        const char* xy_steps_str = UITabSettingsJog::getXYSteps();
+        xy_step_count = 0;
+        char xy_buffer[64];
+        strncpy(xy_buffer, xy_steps_str, sizeof(xy_buffer) - 1);
+        xy_buffer[sizeof(xy_buffer) - 1] = '\0';
     
-    char* token = strtok(xy_buffer, ",");
-    while (token != nullptr && xy_step_count < 5) {
-        xy_step_values[xy_step_count++] = atof(token);
-        token = strtok(nullptr, ",");
-    }
+        char* token = strtok(xy_buffer, ",");
+        while (token != nullptr && xy_step_count < 5) {
+            xy_step_values[xy_step_count++] = atof(token);
+            token = strtok(nullptr, ",");
+        }
     
-    // Parse Z step values
-    const char* z_steps_str = UITabSettingsJog::getZSteps();
-    z_step_count = 0;
-    char z_buffer[64];
-    strncpy(z_buffer, z_steps_str, sizeof(z_buffer) - 1);
-    z_buffer[sizeof(z_buffer) - 1] = '\0';
+        // Parse Z step values
+        const char* z_steps_str = UITabSettingsJog::getZSteps();
+        z_step_count = 0;
+        char z_buffer[64];
+        strncpy(z_buffer, z_steps_str, sizeof(z_buffer) - 1);
+        z_buffer[sizeof(z_buffer) - 1] = '\0';
     
-    token = strtok(z_buffer, ",");
-    while (token != nullptr && z_step_count < 5) {
-        z_step_values[z_step_count++] = atof(token);
-        token = strtok(nullptr, ",");
+        token = strtok(z_buffer, ",");
+        while (token != nullptr && z_step_count < 5) {
+            z_step_values[z_step_count++] = atof(token);
+            token = strtok(nullptr, ",");
+        }
     }
     
     // Parse A step values (if A-axis is enabled)
@@ -1153,7 +1164,7 @@ void UITabControlJog::parseStepValues() {
         strncpy(a_buffer, a_steps_str, sizeof(a_buffer) - 1);
         a_buffer[sizeof(a_buffer) - 1] = '\0';
         
-        token = strtok(a_buffer, ",");
+        char* token = strtok(a_buffer, ",");
         while (token != nullptr && a_step_count < 5) {
             a_step_values[a_step_count++] = atof(token);
             token = strtok(nullptr, ",");

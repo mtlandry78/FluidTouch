@@ -70,6 +70,10 @@ struct MachineConfig {
     bool axis_y_enabled;     // Y axis present (disable for reduced-axis machines, e.g. miter saw fence)
     bool axis_z_enabled;     // Z axis present (disable for reduced-axis machines)
     bool axis_a_enabled;     // Enable 4th axis (rotary) support
+
+    // Router switched by a FluidNC user digital output: 0-7, or
+    // RouterControl::OUTPUT_AUTO (-1) / OUTPUT_NONE (-2)
+    int router_output;
     
     // Constructor with defaults
     MachineConfig() : connection_type(CONN_WIFI), websocket_port(80), uart_baud_rate(115200), is_configured(false),
@@ -78,7 +82,8 @@ struct MachineConfig {
                       jog_max_xy_feed(3000), jog_max_z_feed(1000), jog_max_a_feed(1000),
                       probe_feed_rate(100), probe_max_distance(10),
                       probe_retract(2), probe_thickness(0.0f),
-                      axis_x_enabled(true), axis_y_enabled(true), axis_z_enabled(true), axis_a_enabled(false) {
+                      axis_x_enabled(true), axis_y_enabled(true), axis_z_enabled(true), axis_a_enabled(false),
+                      router_output(-1) {
         memset(&espnow_pairing, 0, sizeof(espnow_pairing));
         name[0] = '\0';
         ssid[0] = '\0';

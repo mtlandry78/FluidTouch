@@ -5,6 +5,27 @@ All notable changes to FluidTouch will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Router button** on the Status tab for a router that FluidNC switches through a user output (`M62`/`M63`). It shows the state read back from the controller's pin, and asks before it turns the router on. FluidTouch finds the output by itself; change it in **Settings > Router**
+- **Feet and inches** (or decimal inches) for positions, go-to, jog steps, feed rates and job sizes. Choose in **Settings > Units**. Commands to FluidNC stay in mm
+- **Job screen** before a file runs: bit, size, depth and run time from comments in the file, a warning when the file switches a different output than the router's, and an optional outline trace with the router off
+- **Guided bit change** when a file names the next one: which bit to put in, whether the router is off, and a warning when Z zero hasn't been set again
+- **Cancel Job** in the HOLD popup
+- Descriptions for alarms 16 to 18
+
+### Changed
+
+- **STOP ends the job and turns the router off** when the router is on a user output: feed hold, then a soft reset once the machine stands still, so the position is kept. It used to be a safety-door hold, which leaves user outputs on. Without such an output it still is
+
+### Fixed
+
+- Jogs and probes always state their units. After a file in inches (G20), a 10 mm jog could move 10 inches
+- Probing with thickness 0 sets the zero. It used to touch off without setting it
+- Pause and STOP stay on screen while a file is in a dwell (G4)
+
 ## [1.1.0] - 2026-10-10
 
 ### Added

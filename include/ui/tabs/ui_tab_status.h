@@ -21,6 +21,7 @@ public:
                                   const char *units, const char *motion, const char *feedrate,
                                   const char *spindle, const char *coolant, const char *tool);
     static void updateControlButtons(int machine_state);
+    static void updateRouter();  // Router on/off button (RouterControl)
     static void updateLimitSwitches(bool x, bool y, bool z, bool a = false);
     static void updateProbe(bool triggered);
     
@@ -28,11 +29,20 @@ private:
     static lv_obj_t *lbl_message;
     static lv_obj_t *lbl_state;
     
+    // Router button, shown in place of the spindle values
+    static lv_obj_t *lbl_spindle_header;
+    static lv_obj_t *btn_router;
+    static lv_obj_t *lbl_router;
+    static lv_obj_t *lbl_router_hint;
+    static int last_router_state;
+    static void onRouterClicked(lv_event_t *e);
+    
     // Control buttons (in place of job progress)
     static lv_obj_t *btn_pause;
     static lv_obj_t *lbl_pause;
     static lv_obj_t *btn_stop;
     static lv_obj_t *btn_cancel_jog;
+    static lv_obj_t *btn_next_file;  // Shown after a file that needs a bit change
     static lv_obj_t *lbl_wpos_x;
     static lv_obj_t *lbl_wpos_y;
     static lv_obj_t *lbl_wpos_z;

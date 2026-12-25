@@ -2,9 +2,15 @@
 #include "ui/tabs/settings/ui_tab_settings_jog.h"
 #include "ui/ui_theme.h"
 #include "ui/ui_common.h"
+#include "ui/units.h"
 #include "network/fluidnc_client.h"
 #include <lvgl.h>
 #include <math.h>
+
+static void setFeedLabel(lv_obj_t *label, int mm_per_min) {
+    char buf[24];
+    lv_label_set_text(label, Units::formatFeedWithUnit(buf, sizeof(buf), mm_per_min));
+}
 
 // Axis mode selection
 enum AxisMode {
@@ -181,7 +187,7 @@ static void xy_joystick_event_handler(lv_event_t *e) {
         
         if (abs(xy_feedrate - last_displayed_xy_feedrate) >= 50) {
             if (xy_feedrate_label != NULL) {
-                lv_label_set_text_fmt(xy_feedrate_label, "%d mm/min", xy_feedrate);
+                setFeedLabel(xy_feedrate_label, xy_feedrate);
             }
             last_displayed_xy_feedrate = xy_feedrate;
         }
@@ -209,7 +215,7 @@ static void xy_joystick_event_handler(lv_event_t *e) {
                 
                 // Build and send jog command: $J=G91 X[dist] Y[dist] F[rate]
                 char jog_cmd[64];
-                snprintf(jog_cmd, sizeof(jog_cmd), "$J=G91 X%.4f Y%.4f F%.0f\n", 
+                snprintf(jog_cmd, sizeof(jog_cmd), "$J=G91 G21 X%.4f Y%.4f F%.0f\n", 
                          x_distance, y_distance, feed_rate);
                 FluidNCClient::sendCommand(jog_cmd);
                 
@@ -232,7 +238,7 @@ static void xy_joystick_event_handler(lv_event_t *e) {
             lv_label_set_text(xy_percent_label, "XY: 0%");
         }
         if (xy_feedrate_label != NULL) {
-            lv_label_set_text(xy_feedrate_label, "0 mm/min");
+            setFeedLabel(xy_feedrate_label, 0);
         }
         
         // Reset last displayed values so next press updates immediately
@@ -313,7 +319,7 @@ static void z_joystick_event_handler(lv_event_t *e) {
         
         if (abs(z_feedrate - last_displayed_z_feedrate) >= 50) {
             if (z_feedrate_label != NULL) {
-                lv_label_set_text_fmt(z_feedrate_label, "%d mm/min", z_feedrate);
+                setFeedLabel(z_feedrate_label, z_feedrate);
             }
             last_displayed_z_feedrate = z_feedrate;
         }
@@ -337,7 +343,7 @@ static void z_joystick_event_handler(lv_event_t *e) {
                 
                 // Build and send jog command: $J=G91 Z[dist] F[rate]
                 char jog_cmd[64];
-                snprintf(jog_cmd, sizeof(jog_cmd), "$J=G91 Z%.4f F%.0f\n", 
+                snprintf(jog_cmd, sizeof(jog_cmd), "$J=G91 G21 Z%.4f F%.0f\n", 
                          z_distance, feed_rate);
                 FluidNCClient::sendCommand(jog_cmd);
                 
@@ -359,7 +365,7 @@ static void z_joystick_event_handler(lv_event_t *e) {
             lv_label_set_text(z_percent_label, "Z: 0%");
         }
         if (z_feedrate_label != NULL) {
-            lv_label_set_text(z_feedrate_label, "0 mm/min");
+            setFeedLabel(z_feedrate_label, 0);
         }
         
         // Reset last displayed values so next press updates immediately
@@ -420,7 +426,7 @@ static void x_joystick_event_handler(lv_event_t *e) {
         
         if (abs(x_feedrate - last_displayed_xy_feedrate) >= 50) {
             if (xy_feedrate_label != NULL) {
-                lv_label_set_text_fmt(xy_feedrate_label, "%d mm/min", x_feedrate);
+                setFeedLabel(xy_feedrate_label, x_feedrate);
             }
             last_displayed_xy_feedrate = x_feedrate;
         }
@@ -436,7 +442,7 @@ static void x_joystick_event_handler(lv_event_t *e) {
                 float x_distance = v_x_mm_per_sec * actual_dt;
                 
                 char jog_cmd[64];
-                snprintf(jog_cmd, sizeof(jog_cmd), "$J=G91 X%.4f F%.0f\n", x_distance, feed_rate);
+                snprintf(jog_cmd, sizeof(jog_cmd), "$J=G91 G21 X%.4f F%.0f\n", x_distance, feed_rate);
                 FluidNCClient::sendCommand(jog_cmd);
                 
                 xy_jogging = true;
@@ -448,7 +454,7 @@ static void x_joystick_event_handler(lv_event_t *e) {
     else if (code == LV_EVENT_RELEASED) {
         lv_obj_center(knob);
         if (xy_percent_label != NULL) lv_label_set_text(xy_percent_label, "X: 0%");
-        if (xy_feedrate_label != NULL) lv_label_set_text(xy_feedrate_label, "0 mm/min");
+        if (xy_feedrate_label != NULL) setFeedLabel(xy_feedrate_label, 0);
         last_displayed_xy_percent = -1;
         last_displayed_xy_feedrate = -1;
         if (xy_jogging) {
@@ -504,7 +510,7 @@ static void y_joystick_event_handler(lv_event_t *e) {
         
         if (abs(y_feedrate - last_displayed_xy_feedrate) >= 50) {
             if (xy_feedrate_label != NULL) {
-                lv_label_set_text_fmt(xy_feedrate_label, "%d mm/min", y_feedrate);
+                setFeedLabel(xy_feedrate_label, y_feedrate);
             }
             last_displayed_xy_feedrate = y_feedrate;
         }
@@ -520,7 +526,7 @@ static void y_joystick_event_handler(lv_event_t *e) {
                 float y_distance = v_y_mm_per_sec * actual_dt;
                 
                 char jog_cmd[64];
-                snprintf(jog_cmd, sizeof(jog_cmd), "$J=G91 Y%.4f F%.0f\n", y_distance, feed_rate);
+                snprintf(jog_cmd, sizeof(jog_cmd), "$J=G91 G21 Y%.4f F%.0f\n", y_distance, feed_rate);
                 FluidNCClient::sendCommand(jog_cmd);
                 
                 xy_jogging = true;
@@ -532,7 +538,7 @@ static void y_joystick_event_handler(lv_event_t *e) {
     else if (code == LV_EVENT_RELEASED) {
         lv_obj_center(knob);
         if (xy_percent_label != NULL) lv_label_set_text(xy_percent_label, "Y: 0%");
-        if (xy_feedrate_label != NULL) lv_label_set_text(xy_feedrate_label, "0 mm/min");
+        if (xy_feedrate_label != NULL) setFeedLabel(xy_feedrate_label, 0);
         last_displayed_xy_percent = -1;
         last_displayed_xy_feedrate = -1;
         if (xy_jogging) {
@@ -740,7 +746,7 @@ static void axis_button_event_handler(lv_event_t *e) {
                 lv_obj_set_style_text_color(xy_percent_label, color, 0);
             }
             if (xy_feedrate_label != NULL) {
-                lv_label_set_text(xy_feedrate_label, "0 mm/min");
+                setFeedLabel(xy_feedrate_label, 0);
             }
             last_displayed_xy_percent = -1;
             last_displayed_xy_feedrate = -1;
@@ -831,7 +837,7 @@ static void a_joystick_event_handler(lv_event_t *e) {
 
                 // Build jog command: $J=G91 A[distance] F[feedrate]
                 char cmd[64];
-                snprintf(cmd, sizeof(cmd), "$J=G91 A%.4f F%d\n", distance, feedrate);
+                snprintf(cmd, sizeof(cmd), "$J=G91 G21 A%.4f F%d\n", distance, feedrate);
                 FluidNCClient::sendCommand(cmd);
 
                 a_jogging = true;
@@ -1067,14 +1073,16 @@ void UITabControlJoystick::create(lv_obj_t *parent) {
     
     // XY Feedrate
     xy_feedrate_label = lv_label_create(info_container);
-    lv_label_set_text(xy_feedrate_label, "0 mm/min");
+    setFeedLabel(xy_feedrate_label, 0);
     lv_obj_set_style_text_font(xy_feedrate_label, &lv_font_montserrat_18, 0);
     lv_obj_set_style_text_color(xy_feedrate_label, UITheme::TEXT_LIGHT, 0);
     
     // XY Max Feedrate (from settings)
     lv_obj_t *xy_max_label = lv_label_create(info_container);
     char xy_max_text[32];
-    snprintf(xy_max_text, sizeof(xy_max_text), "Max: %d mm/min", UITabSettingsJog::getMaxXYFeed());
+    char xy_max_feed[24];
+    snprintf(xy_max_text, sizeof(xy_max_text), "Max: %s",
+             Units::formatFeedWithUnit(xy_max_feed, sizeof(xy_max_feed), UITabSettingsJog::getMaxXYFeed()));
     lv_label_set_text(xy_max_label, xy_max_text);
     lv_obj_set_style_text_font(xy_max_label, &lv_font_montserrat_14, 0);
     lv_obj_set_style_text_color(xy_max_label, UITheme::UI_INFO, 0);
@@ -1096,14 +1104,16 @@ void UITabControlJoystick::create(lv_obj_t *parent) {
 
         // Z Feedrate
         z_feedrate_label = lv_label_create(info_container);
-        lv_label_set_text(z_feedrate_label, "0 mm/min");
+        setFeedLabel(z_feedrate_label, 0);
         lv_obj_set_style_text_font(z_feedrate_label, &lv_font_montserrat_18, 0);
         lv_obj_set_style_text_color(z_feedrate_label, UITheme::TEXT_LIGHT, 0);
 
         // Z Max Feedrate (from settings)
         z_max_label = lv_label_create(info_container);
         char z_max_text[32];
-        snprintf(z_max_text, sizeof(z_max_text), "Max: %d mm/min", UITabSettingsJog::getMaxZFeed());
+        char z_max_feed[24];
+    snprintf(z_max_text, sizeof(z_max_text), "Max: %s",
+             Units::formatFeedWithUnit(z_max_feed, sizeof(z_max_feed), UITabSettingsJog::getMaxZFeed()));
         lv_label_set_text(z_max_label, z_max_text);
         lv_obj_set_style_text_font(z_max_label, &lv_font_montserrat_14, 0);
         lv_obj_set_style_text_color(z_max_label, UITheme::UI_INFO, 0);

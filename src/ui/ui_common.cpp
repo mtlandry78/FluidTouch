@@ -4,6 +4,8 @@
 #include "ui/machine_config.h"
 #include "ui/ui_machine_select.h"
 #include "network/fluidnc_client.h"
+#include "network/router_control.h"
+#include "ui/units.h"
 #include "core/display_driver.h"
 #include "core/power_manager.h"
 #include "network/screenshot_server.h"
@@ -264,6 +266,9 @@ void UICommon::createMainUI() {
         return;
     }
     
+    // The router output is a per-machine setting
+    RouterControl::init();
+    
     // Create main screen first
     lv_obj_t *main_screen = lv_obj_create(nullptr);
     lv_obj_set_style_bg_color(main_screen, UITheme::BG_DARKER, LV_PART_MAIN);
@@ -437,6 +442,10 @@ void UICommon::createStatusBar() {
     lv_obj_set_width(lbl_wpos_label, 60);  // Fixed width for right alignment
     lv_obj_set_pos(lbl_wpos_label, 200, 3);  // Top line
 
+    // 8' 11.125" needs a smaller font to fit its column
+    const lv_font_t *position_font =
+        Units::mode() == Units::FEET_INCHES ? &lv_font_montserrat_16 : &lv_font_montserrat_18;
+
     // X, Y and Z labels are only created when their axis is enabled for this
     // machine (reduced-axis machines, e.g. a miter saw fence, disable some).
     // Remaining enabled axes shift left to fill the gap rather than leaving
@@ -445,7 +454,7 @@ void UICommon::createStatusBar() {
     if (isXAxisEnabled()) {
         lbl_wpos_x = lv_label_create(status_bar);
         lv_label_set_text(lbl_wpos_x, "X ----.---");
-        lv_obj_set_style_text_font(lbl_wpos_x, &lv_font_montserrat_18, 0);
+        lv_obj_set_style_text_font(lbl_wpos_x, position_font, 0);
         lv_obj_set_style_text_color(lbl_wpos_x, UITheme::AXIS_X, 0);
         lv_obj_set_pos(lbl_wpos_x, wpos_x_cursor, 3);
         wpos_x_cursor += 110;
@@ -454,7 +463,7 @@ void UICommon::createStatusBar() {
     if (isYAxisEnabled()) {
         lbl_wpos_y = lv_label_create(status_bar);
         lv_label_set_text(lbl_wpos_y, "Y ----.---");
-        lv_obj_set_style_text_font(lbl_wpos_y, &lv_font_montserrat_18, 0);
+        lv_obj_set_style_text_font(lbl_wpos_y, position_font, 0);
         lv_obj_set_style_text_color(lbl_wpos_y, UITheme::AXIS_Y, 0);
         lv_obj_set_pos(lbl_wpos_y, wpos_x_cursor, 3);
         wpos_x_cursor += 110;
@@ -463,7 +472,7 @@ void UICommon::createStatusBar() {
     if (isZAxisEnabled()) {
         lbl_wpos_z = lv_label_create(status_bar);
         lv_label_set_text(lbl_wpos_z, "Z ----.---");
-        lv_obj_set_style_text_font(lbl_wpos_z, &lv_font_montserrat_18, 0);
+        lv_obj_set_style_text_font(lbl_wpos_z, position_font, 0);
         lv_obj_set_style_text_color(lbl_wpos_z, UITheme::AXIS_Z, 0);
         lv_obj_set_pos(lbl_wpos_z, wpos_x_cursor, 3);
         wpos_x_cursor += 110;
@@ -495,7 +504,7 @@ void UICommon::createStatusBar() {
         if (isXAxisEnabled()) {
             lbl_mpos_x = lv_label_create(status_bar);
             lv_label_set_text(lbl_mpos_x, "X ----.---");
-            lv_obj_set_style_text_font(lbl_mpos_x, &lv_font_montserrat_18, 0);
+            lv_obj_set_style_text_font(lbl_mpos_x, position_font, 0);
             lv_obj_set_style_text_color(lbl_mpos_x, UITheme::AXIS_X, 0);
             lv_obj_set_pos(lbl_mpos_x, mpos_x_cursor, 27);
             mpos_x_cursor += 110;
@@ -504,7 +513,7 @@ void UICommon::createStatusBar() {
         if (isYAxisEnabled()) {
             lbl_mpos_y = lv_label_create(status_bar);
             lv_label_set_text(lbl_mpos_y, "Y ----.---");
-            lv_obj_set_style_text_font(lbl_mpos_y, &lv_font_montserrat_18, 0);
+            lv_obj_set_style_text_font(lbl_mpos_y, position_font, 0);
             lv_obj_set_style_text_color(lbl_mpos_y, UITheme::AXIS_Y, 0);
             lv_obj_set_pos(lbl_mpos_y, mpos_x_cursor, 27);
             mpos_x_cursor += 110;
@@ -513,7 +522,7 @@ void UICommon::createStatusBar() {
         if (isZAxisEnabled()) {
             lbl_mpos_z = lv_label_create(status_bar);
             lv_label_set_text(lbl_mpos_z, "Z ----.---");
-            lv_obj_set_style_text_font(lbl_mpos_z, &lv_font_montserrat_18, 0);
+            lv_obj_set_style_text_font(lbl_mpos_z, position_font, 0);
             lv_obj_set_style_text_color(lbl_mpos_z, UITheme::AXIS_Z, 0);
             lv_obj_set_pos(lbl_mpos_z, mpos_x_cursor, 27);
             mpos_x_cursor += 110;
@@ -676,6 +685,12 @@ void UICommon::updateModalStates(const char *text) {
     }
 }
 
+// "X 123.456" for the status bar
+static void formatAxis(char *buf, size_t size, char axis, float mm) {
+    char value[20];
+    snprintf(buf, size, "%c %s", axis, Units::format(value, sizeof(value), mm));
+}
+
 void UICommon::updateMachinePosition(float x, float y, float z) {
     // Don't update machine position when A-axis is enabled (MPos is hidden)
     if (isAAxisEnabled()) {
@@ -687,13 +702,13 @@ void UICommon::updateMachinePosition(float x, float y, float z) {
         return;
     }
 
-    char buf[16];
+    char buf[24];
     
     if (status_bar && lbl_mpos_x && x != last_mpos_x) {
         if (x <= -9999.0f) {
             lv_label_set_text(lbl_mpos_x, "X ----.---");
         } else {
-            snprintf(buf, sizeof(buf), "X %04.3f", x);
+            formatAxis(buf, sizeof(buf), 'X', x);
             lv_label_set_text(lbl_mpos_x, buf);
         }
         last_mpos_x = x;
@@ -702,7 +717,7 @@ void UICommon::updateMachinePosition(float x, float y, float z) {
         if (y <= -9999.0f) {
             lv_label_set_text(lbl_mpos_y, "Y ----.---");
         } else {
-            snprintf(buf, sizeof(buf), "Y %04.3f", y);
+            formatAxis(buf, sizeof(buf), 'Y', y);
             lv_label_set_text(lbl_mpos_y, buf);
         }
         last_mpos_y = y;
@@ -711,7 +726,7 @@ void UICommon::updateMachinePosition(float x, float y, float z) {
         if (z <= -9999.0f) {
             lv_label_set_text(lbl_mpos_z, "Z ----.---");
         } else {
-            snprintf(buf, sizeof(buf), "Z %04.3f", z);
+            formatAxis(buf, sizeof(buf), 'Z', z);
             lv_label_set_text(lbl_mpos_z, buf);
         }
         last_mpos_z = z;
@@ -724,13 +739,13 @@ void UICommon::updateWorkPosition(float x, float y, float z, float a) {
         return;
     }
 
-    char buf[16];
+    char buf[24];
 
     if (status_bar && lbl_wpos_x && x != last_wpos_x) {
         if (x <= -9999.0f) {
             lv_label_set_text(lbl_wpos_x, "X ----.---");
         } else {
-            snprintf(buf, sizeof(buf), "X %04.3f", x);
+            formatAxis(buf, sizeof(buf), 'X', x);
             lv_label_set_text(lbl_wpos_x, buf);
         }
         last_wpos_x = x;
@@ -739,7 +754,7 @@ void UICommon::updateWorkPosition(float x, float y, float z, float a) {
         if (y <= -9999.0f) {
             lv_label_set_text(lbl_wpos_y, "Y ----.---");
         } else {
-            snprintf(buf, sizeof(buf), "Y %04.3f", y);
+            formatAxis(buf, sizeof(buf), 'Y', y);
             lv_label_set_text(lbl_wpos_y, buf);
         }
         last_wpos_y = y;
@@ -748,7 +763,7 @@ void UICommon::updateWorkPosition(float x, float y, float z, float a) {
         if (z <= -9999.0f) {
             lv_label_set_text(lbl_wpos_z, "Z ----.---");
         } else {
-            snprintf(buf, sizeof(buf), "Z %04.3f", z);
+            formatAxis(buf, sizeof(buf), 'Z', z);
             lv_label_set_text(lbl_wpos_z, buf);
         }
         last_wpos_z = z;
@@ -1368,7 +1383,7 @@ void UICommon::showHoldPopup(const char *message) {
     
     // Resume button
     lv_obj_t *resume_btn = lv_btn_create(btn_container);
-    lv_obj_set_size(resume_btn, 250, 50);
+    lv_obj_set_size(resume_btn, 170, 50);
     lv_obj_set_style_bg_color(resume_btn, UITheme::BTN_PLAY, 0);
     lv_obj_add_event_cb(resume_btn, [](lv_event_t *e) {
         FluidNCClient::sendCommand("~"); // Send cycle start (resume)
@@ -1382,9 +1397,23 @@ void UICommon::showHoldPopup(const char *message) {
     lv_obj_set_style_text_font(resume_label, &lv_font_montserrat_18, 0);
     lv_obj_center(resume_label);
     
+    // Cancel Job button. A soft reset ends the job and switches user outputs
+    // (a relay-controlled router) off, which a hold does not.
+    lv_obj_t *cancel_btn = lv_btn_create(btn_container);
+    lv_obj_set_size(cancel_btn, 190, 50);
+    lv_obj_set_style_bg_color(cancel_btn, UITheme::BTN_ESTOP, 0);
+    lv_obj_add_event_cb(cancel_btn, [](lv_event_t *e) {
+        RouterControl::cancelJob();
+    }, LV_EVENT_CLICKED, nullptr);
+    
+    lv_obj_t *cancel_label = lv_label_create(cancel_btn);
+    lv_label_set_text(cancel_label, LV_SYMBOL_STOP " Cancel Job");
+    lv_obj_set_style_text_font(cancel_label, &lv_font_montserrat_18, 0);
+    lv_obj_center(cancel_label);
+    
     // Close button
     lv_obj_t *close_btn = lv_btn_create(btn_container);
-    lv_obj_set_size(close_btn, 250, 50);
+    lv_obj_set_size(close_btn, 170, 50);
     lv_obj_set_style_bg_color(close_btn, UITheme::BG_MEDIUM, 0);
     lv_obj_add_event_cb(close_btn, [](lv_event_t *e) {
         UICommon::hold_popup_dismissed = true;  // Mark as dismissed

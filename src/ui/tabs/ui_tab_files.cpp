@@ -2,6 +2,7 @@
 #include "ui/ui_theme.h"
 #include "ui/ui_tabs.h"
 #include "ui/upload_manager.h"
+#include "ui/job_screen.h"
 #include "network/fluidnc_client.h"
 #include "network/xmodem_sender.h"
 #include "config.h"
@@ -555,25 +556,7 @@ static void play_button_event_cb(lv_event_t *e) {
     const char *filename = (const char*)lv_event_get_user_data(e);
     if (filename) {
         Serial.printf("[Files] Play file: %s\n", filename);
-        
-        // Determine command prefix based on file path
-        const char *cmd_prefix;
-        if (strncmp(filename, "/localfs/", 9) == 0) {
-            cmd_prefix = "$LocalFS/Run=";
-        } else {
-            cmd_prefix = "$SD/Run=";
-        }
-        
-        // Send run command to FluidNC
-        char cmd[256];
-        snprintf(cmd, sizeof(cmd), "%s%s\n", cmd_prefix, filename);
-        FluidNCClient::sendCommand(cmd);
-        
-        // Switch to Status tab (index 0) to monitor progress
-        lv_obj_t *tabview = UITabs::getTabview();
-        if (tabview) {
-            lv_tabview_set_active(tabview, 0, LV_ANIM_OFF);
-        }
+        JobScreen::open(filename);  // Shows what the file does; Start runs it
     }
 }
 

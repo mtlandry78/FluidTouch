@@ -73,6 +73,8 @@ void MachineConfigManager::loadMachines(MachineConfig machines[MAX_MACHINES]) {
             machines[i].axis_y_enabled = prefs.getBool((prefix + "y_en").c_str(), true);
             machines[i].axis_z_enabled = prefs.getBool((prefix + "z_en").c_str(), true);
             machines[i].axis_a_enabled = prefs.getBool((prefix + "a_en").c_str(), false);
+
+            machines[i].router_output = prefs.getInt((prefix + "rtr_out").c_str(), -1);
         }
     }
     
@@ -137,6 +139,8 @@ void MachineConfigManager::saveMachines(const MachineConfig machines[MAX_MACHINE
             prefs.putBool((prefix + "y_en").c_str(), machines[i].axis_y_enabled);
             prefs.putBool((prefix + "z_en").c_str(), machines[i].axis_z_enabled);
             prefs.putBool((prefix + "a_en").c_str(), machines[i].axis_a_enabled);
+
+            prefs.putInt((prefix + "rtr_out").c_str(), machines[i].router_output);
         }
     }
     

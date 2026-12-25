@@ -2,6 +2,7 @@
 #include "ui/tabs/settings/ui_tab_settings_probe.h"
 #include "ui/ui_theme.h"
 #include "ui/ui_common.h"
+#include "ui/units.h"
 #include "ui/wcs_config.h"
 #include "network/fluidnc_client.h"
 #include "config.h"
@@ -340,22 +341,20 @@ void UITabControlProbe::executeProbe(char axis, char direction, bool checkWcsLoc
         lv_textarea_set_text(results_text, status);
     }
     
-    // Save current distance mode (G90/G91) to restore after probing
+    // Save current distance mode (G90/G91) and units (G20/G21) to restore after probing
     const char* saved_distance_mode = FluidNCClient::getStatus().modal_distance;
+    const char* saved_units = FluidNCClient::getStatus().modal_units;
     
-    // Set incremental mode BEFORE probe command (modal group violation if combined)
-    FluidNCClient::sendCommand("G91\n");
+    // Set incremental mode and mm BEFORE probe command (modal group violation if combined).
+    // All values below are in mm, and a file can leave the machine in inches.
+    FluidNCClient::sendCommand("G91 G21\n");
     
     // Build G38.2 command WITHOUT G91 (already set above): G38.2 <AXIS><DIRECTION><DISTANCE> F<FEED> P<THICKNESS>
+    // P makes FluidNC set the axis zero from the contact point. Always send it: without
+    // P the probe touches off but leaves the zero where it was, also with thickness 0.
     char command[128];
-    
-    if (thickness > 0.001) {  // Use P parameter if thickness is specified
-        snprintf(command, sizeof(command), "G38.2 %c%.1f F%.0f P%.2f\n", 
-                 axis, (direction == '-' ? -max_dist : max_dist), feed_rate, thickness);
-    } else {
-        snprintf(command, sizeof(command), "G38.2 %c%.1f F%.0f\n", 
-                 axis, (direction == '-' ? -max_dist : max_dist), feed_rate);
-    }
+    snprintf(command, sizeof(command), "G38.2 %c%.1f F%.0f P%.3f\n", 
+             axis, (direction == '-' ? -max_dist : max_dist), feed_rate, thickness);
     
     Serial.printf("Probe: Sending command: %s\n", command);
     FluidNCClient::sendCommand(command);
@@ -373,9 +372,9 @@ void UITabControlProbe::executeProbe(char axis, char direction, bool checkWcsLoc
         FluidNCClient::sendCommand(retract_command);
     }
     
-    // Restore original distance mode (G90 or G91)
-    char restore_cmd[8];
-    snprintf(restore_cmd, sizeof(restore_cmd), "%s\n", saved_distance_mode);
+    // Restore original distance mode (G90 or G91) and units
+    char restore_cmd[20];
+    snprintf(restore_cmd, sizeof(restore_cmd), "%s %s\n", saved_distance_mode, saved_units);
     FluidNCClient::sendCommand(restore_cmd);
 }
 
@@ -417,9 +416,9 @@ void UITabControlProbe::updateResult(float x, float y, float z, bool success) {
         }
         
         // Compact 2-line format
-        snprintf(result, sizeof(result), 
-                "SUCCESS\n%s: %.3f mm", 
-                axis_name, axis_value);
+        char value[24];
+        snprintf(result, sizeof(result), "SUCCESS\n%s: %s", axis_name,
+                 Units::formatWithUnit(value, sizeof(value), axis_value));
     } else {
         // Compact 2-line format
         snprintf(result, sizeof(result), 

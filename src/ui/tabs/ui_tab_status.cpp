@@ -6,6 +6,9 @@
 #include "ui/wcs_config.h"
 #include "ui/fonts/fontawesome_icons_20.h"
 #include "network/fluidnc_client.h"
+#include "network/router_control.h"
+#include "ui/units.h"
+#include "ui/job_screen.h"
 #include <Arduino.h>
 #include <Preferences.h>
 #include <cstring>
@@ -18,6 +21,7 @@ lv_obj_t *UITabStatus::btn_pause = nullptr;
 lv_obj_t *UITabStatus::lbl_pause = nullptr;
 lv_obj_t *UITabStatus::btn_stop = nullptr;
 lv_obj_t *UITabStatus::btn_cancel_jog = nullptr;
+lv_obj_t *UITabStatus::btn_next_file = nullptr;
 lv_obj_t *UITabStatus::lbl_wpos_x = nullptr;
 lv_obj_t *UITabStatus::lbl_wpos_y = nullptr;
 lv_obj_t *UITabStatus::lbl_wpos_z = nullptr;
@@ -42,6 +46,11 @@ lv_obj_t *UITabStatus::lbl_feed_value = nullptr;
 lv_obj_t *UITabStatus::lbl_feed_override = nullptr;
 lv_obj_t *UITabStatus::lbl_feed_units = nullptr;
 lv_obj_t *UITabStatus::lbl_rapid_override = nullptr;
+lv_obj_t *UITabStatus::lbl_spindle_header = nullptr;
+lv_obj_t *UITabStatus::btn_router = nullptr;
+lv_obj_t *UITabStatus::lbl_router = nullptr;
+lv_obj_t *UITabStatus::lbl_router_hint = nullptr;
+int UITabStatus::last_router_state = -1;
 lv_obj_t *UITabStatus::lbl_spindle_value = nullptr;
 lv_obj_t *UITabStatus::lbl_spindle_override = nullptr;
 lv_obj_t *UITabStatus::lbl_spindle_units = nullptr;
@@ -93,6 +102,11 @@ int UITabStatus::current_wcs_index = -1;  // -1 = none is current
 char UITabStatus::wcs_offsets[10][64] = {{0}};  // G54-G59, G28, G30, G92, TLO
 
 void UITabStatus::create(lv_obj_t *tab) {
+    // 8' 11.125" needs a smaller font to fit its field
+    bool feet = Units::mode() == Units::FEET_INCHES;
+    const lv_font_t *position_font = feet ? &lv_font_montserrat_24 : &lv_font_montserrat_32;
+    int position_pad_top = feet ? 5 : 0;
+
     // Set 5px margins by using padding
     lv_obj_set_style_pad_all(tab, 10, 0);
     
@@ -148,6 +162,18 @@ void UITabStatus::create(lv_obj_t *tab) {
     lv_obj_center(lbl_cancel_jog);
     lv_obj_add_event_cb(btn_cancel_jog, onCancelJogClicked, LV_EVENT_CLICKED, nullptr);
     lv_obj_add_flag(btn_cancel_jog, LV_OBJ_FLAG_HIDDEN);
+
+    // Next file button: after a file that needs a bit change, in the same place
+    btn_next_file = lv_button_create(tab);
+    lv_obj_set_size(btn_next_file, 370, 50);
+    lv_obj_set_pos(btn_next_file, 230, 0);
+    lv_obj_set_style_bg_color(btn_next_file, UITheme::BTN_PLAY, LV_PART_MAIN);
+    lv_obj_t *lbl_next_file = lv_label_create(btn_next_file);
+    lv_label_set_text(lbl_next_file, LV_SYMBOL_RIGHT " New bit in? Next file");
+    lv_obj_set_style_text_font(lbl_next_file, &lv_font_montserrat_20, 0);
+    lv_obj_center(lbl_next_file);
+    lv_obj_add_event_cb(btn_next_file, [](lv_event_t *e) { JobScreen::openNext(); }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_flag(btn_next_file, LV_OBJ_FLAG_HIDDEN);
 
     // Separator line
     lv_obj_t *line1 = lv_obj_create(tab);
@@ -218,12 +244,12 @@ void UITabStatus::create(lv_obj_t *tab) {
     lbl_wpos_x = lv_textarea_create(tab);
     lv_textarea_set_text(lbl_wpos_x, "----.---");
     lv_textarea_set_one_line(lbl_wpos_x, true);
-    lv_textarea_set_max_length(lbl_wpos_x, 10);
+    lv_textarea_set_max_length(lbl_wpos_x, 16);
     lv_obj_set_size(lbl_wpos_x, 180, 40);
     lv_obj_set_pos(lbl_wpos_x, 70, 95);
     lv_obj_clear_flag(lbl_wpos_x, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_text_font(lbl_wpos_x, &lv_font_montserrat_32, 0);
-    lv_obj_set_style_pad_top(lbl_wpos_x, 0, 0);
+    lv_obj_set_style_text_font(lbl_wpos_x, position_font, 0);
+    lv_obj_set_style_pad_top(lbl_wpos_x, position_pad_top, 0);
     lv_obj_set_style_pad_bottom(lbl_wpos_x, 0, 0);
     lv_obj_set_style_pad_left(lbl_wpos_x, 3, 0);
     lv_obj_set_style_text_align(lbl_wpos_x, LV_TEXT_ALIGN_LEFT, 0);
@@ -258,12 +284,12 @@ void UITabStatus::create(lv_obj_t *tab) {
     lbl_wpos_y = lv_textarea_create(tab);
     lv_textarea_set_text(lbl_wpos_y, "----.---");
     lv_textarea_set_one_line(lbl_wpos_y, true);
-    lv_textarea_set_max_length(lbl_wpos_y, 10);
+    lv_textarea_set_max_length(lbl_wpos_y, 16);
     lv_obj_set_size(lbl_wpos_y, 180, 40);
     lv_obj_set_pos(lbl_wpos_y, 70, 140);
     lv_obj_clear_flag(lbl_wpos_y, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_text_font(lbl_wpos_y, &lv_font_montserrat_32, 0);
-    lv_obj_set_style_pad_top(lbl_wpos_y, 0, 0);
+    lv_obj_set_style_text_font(lbl_wpos_y, position_font, 0);
+    lv_obj_set_style_pad_top(lbl_wpos_y, position_pad_top, 0);
     lv_obj_set_style_pad_bottom(lbl_wpos_y, 0, 0);
     lv_obj_set_style_pad_left(lbl_wpos_y, 3, 0);
     lv_obj_set_style_text_align(lbl_wpos_y, LV_TEXT_ALIGN_LEFT, 0);
@@ -298,12 +324,12 @@ void UITabStatus::create(lv_obj_t *tab) {
     lbl_wpos_z = lv_textarea_create(tab);
     lv_textarea_set_text(lbl_wpos_z, "----.---");
     lv_textarea_set_one_line(lbl_wpos_z, true);
-    lv_textarea_set_max_length(lbl_wpos_z, 10);
+    lv_textarea_set_max_length(lbl_wpos_z, 16);
     lv_obj_set_size(lbl_wpos_z, 180, 40);
     lv_obj_set_pos(lbl_wpos_z, 70, 185);
     lv_obj_clear_flag(lbl_wpos_z, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_text_font(lbl_wpos_z, &lv_font_montserrat_32, 0);
-    lv_obj_set_style_pad_top(lbl_wpos_z, 0, 0);
+    lv_obj_set_style_text_font(lbl_wpos_z, position_font, 0);
+    lv_obj_set_style_pad_top(lbl_wpos_z, position_pad_top, 0);
     lv_obj_set_style_pad_bottom(lbl_wpos_z, 0, 0);
     lv_obj_set_style_pad_left(lbl_wpos_z, 3, 0);
     lv_obj_set_style_text_align(lbl_wpos_z, LV_TEXT_ALIGN_LEFT, 0);
@@ -331,12 +357,12 @@ void UITabStatus::create(lv_obj_t *tab) {
     lbl_mpos_x = lv_textarea_create(tab);
     lv_textarea_set_text(lbl_mpos_x, "----.---");
     lv_textarea_set_one_line(lbl_mpos_x, true);
-    lv_textarea_set_max_length(lbl_mpos_x, 10);
+    lv_textarea_set_max_length(lbl_mpos_x, 16);
     lv_obj_set_size(lbl_mpos_x, 180, 40);
     lv_obj_set_pos(lbl_mpos_x, 260, 95);
     lv_obj_clear_flag(lbl_mpos_x, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_text_font(lbl_mpos_x, &lv_font_montserrat_32, 0);
-    lv_obj_set_style_pad_top(lbl_mpos_x, 0, 0);
+    lv_obj_set_style_text_font(lbl_mpos_x, position_font, 0);
+    lv_obj_set_style_pad_top(lbl_mpos_x, position_pad_top, 0);
     lv_obj_set_style_pad_bottom(lbl_mpos_x, 0, 0);
     lv_obj_set_style_pad_left(lbl_mpos_x, 3, 0);
     lv_obj_set_style_text_align(lbl_mpos_x, LV_TEXT_ALIGN_LEFT, 0);
@@ -356,12 +382,12 @@ void UITabStatus::create(lv_obj_t *tab) {
     lbl_mpos_y = lv_textarea_create(tab);
     lv_textarea_set_text(lbl_mpos_y, "----.---");
     lv_textarea_set_one_line(lbl_mpos_y, true);
-    lv_textarea_set_max_length(lbl_mpos_y, 10);
+    lv_textarea_set_max_length(lbl_mpos_y, 16);
     lv_obj_set_size(lbl_mpos_y, 180, 40);
     lv_obj_set_pos(lbl_mpos_y, 260, 140);
     lv_obj_clear_flag(lbl_mpos_y, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_text_font(lbl_mpos_y, &lv_font_montserrat_32, 0);
-    lv_obj_set_style_pad_top(lbl_mpos_y, 0, 0);
+    lv_obj_set_style_text_font(lbl_mpos_y, position_font, 0);
+    lv_obj_set_style_pad_top(lbl_mpos_y, position_pad_top, 0);
     lv_obj_set_style_pad_bottom(lbl_mpos_y, 0, 0);
     lv_obj_set_style_pad_left(lbl_mpos_y, 3, 0);
     lv_obj_set_style_text_align(lbl_mpos_y, LV_TEXT_ALIGN_LEFT, 0);
@@ -381,12 +407,12 @@ void UITabStatus::create(lv_obj_t *tab) {
     lbl_mpos_z = lv_textarea_create(tab);
     lv_textarea_set_text(lbl_mpos_z, "----.---");
     lv_textarea_set_one_line(lbl_mpos_z, true);
-    lv_textarea_set_max_length(lbl_mpos_z, 10);
+    lv_textarea_set_max_length(lbl_mpos_z, 16);
     lv_obj_set_size(lbl_mpos_z, 180, 40);
     lv_obj_set_pos(lbl_mpos_z, 260, 185);
     lv_obj_clear_flag(lbl_mpos_z, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_text_font(lbl_mpos_z, &lv_font_montserrat_32, 0);
-    lv_obj_set_style_pad_top(lbl_mpos_z, 0, 0);
+    lv_obj_set_style_text_font(lbl_mpos_z, position_font, 0);
+    lv_obj_set_style_pad_top(lbl_mpos_z, position_pad_top, 0);
     lv_obj_set_style_pad_bottom(lbl_mpos_z, 0, 0);
     lv_obj_set_style_pad_left(lbl_mpos_z, 3, 0);
     lv_obj_set_style_text_align(lbl_mpos_z, LV_TEXT_ALIGN_LEFT, 0);
@@ -656,7 +682,7 @@ void UITabStatus::create(lv_obj_t *tab) {
     lv_obj_set_pos(lbl_feed_override, 555, 70);  // Right next to value
     
     lbl_feed_units = lv_label_create(tab);
-    lv_label_set_text(lbl_feed_units, "mm/min");
+    lv_label_set_text(lbl_feed_units, Units::feedUnit());
     lv_obj_set_style_text_font(lbl_feed_units, &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_color(lbl_feed_units, UITheme::TEXT_DISABLED, 0);
     lv_obj_set_pos(lbl_feed_units, 455, 129);  // Moved up 2px from 131
@@ -674,11 +700,11 @@ void UITabStatus::create(lv_obj_t *tab) {
     lv_obj_set_style_text_color(lbl_rapid_override, UITheme::UI_INFO, 0);
     lv_obj_set_pos(lbl_rapid_override, 555, 147);  // Right aligned with percentage
 
-    lv_obj_t *status_speed_header = lv_label_create(tab);
-    lv_label_set_text(status_speed_header, "SPINDLE");
-    lv_obj_set_style_text_font(status_speed_header, &lv_font_montserrat_16, 0);
-    lv_obj_set_style_text_color(status_speed_header, UITheme::TEXT_DISABLED, 0);
-    lv_obj_set_pos(status_speed_header, 455, 164);
+    lbl_spindle_header = lv_label_create(tab);
+    lv_label_set_text(lbl_spindle_header, "SPINDLE");
+    lv_obj_set_style_text_font(lbl_spindle_header, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(lbl_spindle_header, UITheme::TEXT_DISABLED, 0);
+    lv_obj_set_pos(lbl_spindle_header, 455, 164);
 
     lbl_spindle_value = lv_label_create(tab);
     lv_label_set_text(lbl_spindle_value, "---");
@@ -697,6 +723,25 @@ void UITabStatus::create(lv_obj_t *tab) {
     lv_obj_set_style_text_font(lbl_spindle_units, &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_color(lbl_spindle_units, UITheme::TEXT_DISABLED, 0);
     lv_obj_set_pos(lbl_spindle_units, 455, 222);  // Second line
+
+    // ROUTER button - replaces the spindle values when the router is switched
+    // by a FluidNC user output, which has no speed (see updateRouter)
+    btn_router = lv_button_create(tab);
+    lv_obj_set_size(btn_router, 148, 62);
+    lv_obj_set_pos(btn_router, 452, 170);
+    lv_obj_set_style_pad_all(btn_router, 0, 0);
+    lv_obj_set_style_border_width(btn_router, 2, 0);
+    lv_obj_add_event_cb(btn_router, onRouterClicked, LV_EVENT_CLICKED, nullptr);
+    lbl_router = lv_label_create(btn_router);
+    lv_label_set_text(lbl_router, "");
+    lv_obj_set_style_text_font(lbl_router, &lv_font_montserrat_18, 0);
+    lv_obj_align(lbl_router, LV_ALIGN_TOP_MID, 0, 8);
+    lbl_router_hint = lv_label_create(btn_router);
+    lv_label_set_text(lbl_router_hint, "");
+    lv_obj_set_style_text_font(lbl_router_hint, &lv_font_montserrat_14, 0);
+    lv_obj_align(lbl_router_hint, LV_ALIGN_BOTTOM_MID, 0, -8);
+    lv_obj_add_flag(btn_router, LV_OBJ_FLAG_HIDDEN);
+    last_router_state = -1;
 
     // MESSAGE - Bottom section spanning columns 1-3
     // Position depends on how many axis rows are shown (4 rows = XYZA leaves
@@ -788,7 +833,7 @@ void UITabStatus::updateWorkPosition(float x, float y, float z, float a) {
         if (x <= -9999.0f) {
             lv_textarea_set_text(lbl_wpos_x, "----.---");
         } else {
-            snprintf(buf, sizeof(buf), "%.3f", x);
+            Units::format(buf, sizeof(buf), x);
             lv_textarea_set_text(lbl_wpos_x, buf);
         }
         last_wpos_x = x;
@@ -798,7 +843,7 @@ void UITabStatus::updateWorkPosition(float x, float y, float z, float a) {
         if (y <= -9999.0f) {
             lv_textarea_set_text(lbl_wpos_y, "----.---");
         } else {
-            snprintf(buf, sizeof(buf), "%.3f", y);
+            Units::format(buf, sizeof(buf), y);
             lv_textarea_set_text(lbl_wpos_y, buf);
         }
         last_wpos_y = y;
@@ -808,7 +853,7 @@ void UITabStatus::updateWorkPosition(float x, float y, float z, float a) {
         if (z <= -9999.0f) {
             lv_textarea_set_text(lbl_wpos_z, "----.---");
         } else {
-            snprintf(buf, sizeof(buf), "%.3f", z);
+            Units::format(buf, sizeof(buf), z);
             lv_textarea_set_text(lbl_wpos_z, buf);
         }
         last_wpos_z = z;
@@ -838,7 +883,7 @@ void UITabStatus::updateMachinePosition(float x, float y, float z, float a) {
         if (x <= -9999.0f) {
             lv_textarea_set_text(lbl_mpos_x, "----.---");
         } else {
-            snprintf(buf, sizeof(buf), "%.3f", x);
+            Units::format(buf, sizeof(buf), x);
             lv_textarea_set_text(lbl_mpos_x, buf);
         }
         last_mpos_x = x;
@@ -848,7 +893,7 @@ void UITabStatus::updateMachinePosition(float x, float y, float z, float a) {
         if (y <= -9999.0f) {
             lv_textarea_set_text(lbl_mpos_y, "----.---");
         } else {
-            snprintf(buf, sizeof(buf), "%.3f", y);
+            Units::format(buf, sizeof(buf), y);
             lv_textarea_set_text(lbl_mpos_y, buf);
         }
         last_mpos_y = y;
@@ -858,7 +903,7 @@ void UITabStatus::updateMachinePosition(float x, float y, float z, float a) {
         if (z <= -9999.0f) {
             lv_textarea_set_text(lbl_mpos_z, "----.---");
         } else {
-            snprintf(buf, sizeof(buf), "%.3f", z);
+            Units::format(buf, sizeof(buf), z);
             lv_textarea_set_text(lbl_mpos_z, buf);
         }
         last_mpos_z = z;
@@ -888,7 +933,7 @@ void UITabStatus::updateFeedRate(float rate, float override_pct) {
         if (rate <= -9999.0f) {
             lv_label_set_text(lbl_feed_value, "---");
         } else {
-            snprintf(buf, sizeof(buf), "%.0f", rate);
+            Units::formatFeed(buf, sizeof(buf), rate);
             lv_label_set_text(lbl_feed_value, buf);
         }
         last_feed_rate = rate;
@@ -1018,6 +1063,12 @@ void UITabStatus::updateModalStates(const char *wcs, const char *plane, const ch
 void UITabStatus::updateControlButtons(int machine_state) {
     if (!btn_pause || !btn_stop || !btn_cancel_jog) return;
     
+    if (machine_state == STATE_IDLE && JobScreen::hasNext()) {
+        lv_obj_clear_flag(btn_next_file, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(btn_next_file, LV_OBJ_FLAG_HIDDEN);
+    }
+    
     if (machine_state == STATE_JOG) {
         // Jogging - show cancel jog button, hide pause/stop
         lv_obj_clear_flag(btn_cancel_jog, LV_OBJ_FLAG_HIDDEN);
@@ -1051,6 +1102,120 @@ void UITabStatus::updateControlButtons(int machine_state) {
         lv_obj_add_flag(btn_stop, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(btn_cancel_jog, LV_OBJ_FLAG_HIDDEN);
     }
+}
+
+void UITabStatus::updateRouter() {
+    if (!btn_router) return;
+
+    RouterControl::State state = RouterControl::state();
+    // The hint says when the state is only assumed, so it is part of the delta check
+    int key = state * 2 + (RouterControl::isMeasured() ? 1 : 0);
+    if (key == last_router_state) return;
+    last_router_state = key;
+
+    bool used = state != RouterControl::STATE_NOT_USED;
+    lv_obj_t *spindle[] = {lbl_spindle_header, lbl_spindle_value, lbl_spindle_override, lbl_spindle_units};
+    for (lv_obj_t *obj : spindle) {
+        if (used) lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_clear_flag(obj, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (!used) {
+        lv_obj_add_flag(btn_router, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    lv_obj_clear_flag(btn_router, LV_OBJ_FLAG_HIDDEN);
+
+    const char *text = "ROUTER ?";
+    const char *hint = "Not read yet";
+    lv_color_t color = UITheme::BG_BUTTON;
+    lv_color_t border = UITheme::BORDER_LIGHT;
+    if (state == RouterControl::STATE_ON) {
+        text = "ROUTER ON";
+        hint = RouterControl::isMeasured() ? "Tap to turn off" : "Checking...";
+        color = UITheme::BTN_ESTOP;
+        border = UITheme::STATE_ALARM;
+    } else if (state == RouterControl::STATE_OFF) {
+        text = "ROUTER OFF";
+        hint = RouterControl::isMeasured() ? "Tap to turn on" : "Checking...";
+    } else if (state == RouterControl::STATE_JOB) {
+        text = "ROUTER";
+        hint = "Set by the job";
+        border = UITheme::STATE_HOLD;
+    }
+    lv_label_set_text(lbl_router, text);
+    lv_label_set_text(lbl_router_hint, hint);
+    lv_obj_set_style_bg_color(btn_router, color, 0);
+    lv_obj_set_style_border_color(btn_router, border, 0);
+}
+
+void UITabStatus::onRouterClicked(lv_event_t *e) {
+    if (!FluidNCClient::isConnected()) return;
+
+    RouterControl::State state = RouterControl::state();
+    if (state == RouterControl::STATE_JOB) return;  // STOP ends the job and the router with it
+    if (state != RouterControl::STATE_OFF) {
+        // Turning off never asks, also when the state is unknown
+        RouterControl::turnOff();
+        updateRouter();
+        return;
+    }
+    if (!FluidNCClient::getStatus().isIdle()) return;
+
+    lv_obj_t *backdrop = lv_obj_create(lv_screen_active());
+    lv_obj_set_size(backdrop, SCREEN_WIDTH, SCREEN_HEIGHT);
+    lv_obj_center(backdrop);
+    lv_obj_set_style_bg_color(backdrop, UITheme::BG_BLACK, 0);
+    lv_obj_set_style_bg_opa(backdrop, LV_OPA_70, 0);
+    lv_obj_set_style_border_width(backdrop, 0, 0);
+    lv_obj_clear_flag(backdrop, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *dialog = lv_obj_create(backdrop);
+    lv_obj_set_size(dialog, 520, 230);
+    lv_obj_center(dialog);
+    lv_obj_set_style_bg_color(dialog, UITheme::BG_DARK, 0);
+    lv_obj_set_style_border_color(dialog, UITheme::STATE_ALARM, 0);
+    lv_obj_set_style_border_width(dialog, 3, 0);
+    lv_obj_set_style_pad_all(dialog, 20, 0);
+    lv_obj_clear_flag(dialog, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *title = lv_label_create(dialog);
+    lv_label_set_text(title, LV_SYMBOL_WARNING " Turn the router on?");
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_color(title, UITheme::STATE_ALARM, 0);
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 0);
+
+    lv_obj_t *msg = lv_label_create(dialog);
+    lv_label_set_text(msg, "It starts right away. Keep your hands\nand the wrenches clear of the bit.");
+    lv_obj_set_style_text_font(msg, &lv_font_montserrat_18, 0);
+    lv_obj_set_style_text_color(msg, UITheme::TEXT_LIGHT, 0);
+    lv_obj_set_style_text_align(msg, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(msg, LV_ALIGN_TOP_MID, 0, 50);
+
+    lv_obj_t *btn_no = lv_button_create(dialog);
+    lv_obj_set_size(btn_no, 220, 55);
+    lv_obj_align(btn_no, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+    lv_obj_set_style_bg_color(btn_no, UITheme::BG_BUTTON, 0);
+    lv_obj_t *lbl_no = lv_label_create(btn_no);
+    lv_label_set_text(lbl_no, "Cancel");
+    lv_obj_set_style_text_font(lbl_no, &lv_font_montserrat_20, 0);
+    lv_obj_center(lbl_no);
+    lv_obj_add_event_cb(btn_no, [](lv_event_t *e) {
+        lv_obj_delete((lv_obj_t*)lv_event_get_user_data(e));
+    }, LV_EVENT_CLICKED, backdrop);
+
+    lv_obj_t *btn_yes = lv_button_create(dialog);
+    lv_obj_set_size(btn_yes, 220, 55);
+    lv_obj_align(btn_yes, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
+    lv_obj_set_style_bg_color(btn_yes, UITheme::BTN_ESTOP, 0);
+    lv_obj_t *lbl_yes = lv_label_create(btn_yes);
+    lv_label_set_text(lbl_yes, "Turn on");
+    lv_obj_set_style_text_font(lbl_yes, &lv_font_montserrat_20, 0);
+    lv_obj_center(lbl_yes);
+    lv_obj_add_event_cb(btn_yes, [](lv_event_t *e) {
+        RouterControl::turnOn();
+        updateRouter();
+        lv_obj_delete((lv_obj_t*)lv_event_get_user_data(e));
+    }, LV_EVENT_CLICKED, backdrop);
 }
 
 void UITabStatus::updateLimitSwitches(bool x, bool y, bool z, bool a) {
@@ -1100,9 +1265,7 @@ void UITabStatus::onPauseResumeClicked(lv_event_t *e) {
 void UITabStatus::onStopClicked(lv_event_t *e) {
     if (!FluidNCClient::isConnected()) return;
     
-    Serial.println("[Status Tab] STOP - Sending Door Hold (0x84)");
-    char door_hold_cmd[2] = {0x84, 0x00};
-    FluidNCClient::sendCommand(door_hold_cmd);
+    RouterControl::stop();
 }
 
 void UITabStatus::onCancelJogClicked(lv_event_t *e) {
@@ -1180,7 +1343,23 @@ void UITabStatus::position_field_event_handler(lv_event_t *e) {
             
             // Clear button
             lv_obj_t *btn_clear = lv_button_create(keyboard);
-            lv_obj_set_size(btn_clear, (btn_width * 2) + gap, btn_height);
+            // In feet and inches, half of the CLEAR key becomes a foot mark
+            bool foot_key = Units::mode() == Units::FEET_INCHES;
+            lv_obj_set_size(btn_clear, foot_key ? btn_width : (btn_width * 2) + gap, btn_height);
+            if (foot_key) {
+                lv_obj_t *btn_foot = lv_button_create(keyboard);
+                lv_obj_set_size(btn_foot, btn_width, btn_height);
+                lv_obj_set_pos(btn_foot, btn_width + gap, (btn_height * 4) + (gap * 4));
+                lv_obj_set_style_bg_color(btn_foot, UITheme::BG_MEDIUM, 0);
+                lv_obj_clear_flag(btn_foot, LV_OBJ_FLAG_CLICK_FOCUSABLE);
+                lv_obj_t *lbl_foot = lv_label_create(btn_foot);
+                lv_label_set_text(lbl_foot, "' ft");
+                lv_obj_set_style_text_font(lbl_foot, &lv_font_montserrat_24, 0);
+                lv_obj_center(lbl_foot);
+                lv_obj_add_event_cb(btn_foot, [](lv_event_t *e) {
+                    if (active_textarea) lv_textarea_add_text(active_textarea, "' ");
+                }, LV_EVENT_CLICKED, NULL);
+            }
             lv_obj_set_pos(btn_clear, 0, (btn_height * 4) + (gap * 4));
             lv_obj_set_style_bg_color(btn_clear, lv_color_hex(0xFF6600), 0);
             lv_obj_clear_flag(btn_clear, LV_OBJ_FLAG_CLICK_FOCUSABLE);
@@ -1335,9 +1514,17 @@ void UITabStatus::keyboard_event_handler(lv_event_t *e) {
                 const char *value_str = lv_textarea_get_text(active_textarea);
                 
                 // Validate input is a number
+                // (A is an angle, so it is never in inches)
+                float value;
                 char *endptr;
-                float value = strtof(value_str, &endptr);
-                if (endptr == value_str || *endptr != '\0') {
+                bool valid;
+                if (axis_id[1] == 'A') {
+                    value = strtof(value_str, &endptr);
+                    valid = endptr != value_str && *endptr == '\0';
+                } else {
+                    valid = Units::parse(value_str, &value);
+                }
+                if (!valid) {
                     // Invalid number
                     showValidationError("Invalid number entered");
                     return;
@@ -1364,11 +1551,11 @@ void UITabStatus::keyboard_event_handler(lv_event_t *e) {
                 // Determine if work or machine coordinates and which axis
                 if (axis_id[0] == 'W') {
                     // Work coordinates - use $J jogging command with work coordinate system
-                    snprintf(command, sizeof(command), "$J=%c%.3f F%d\n", axis, value, feed_rate);
+                    snprintf(command, sizeof(command), "$J=G90 G21 %c%.3f F%d\n", axis, value, feed_rate);
                     Serial.printf("Jogging to work position: %s", command);
                 } else if (axis_id[0] == 'M') {
                     // Machine coordinates - use $J with G53 (move in machine coordinate system)
-                    snprintf(command, sizeof(command), "$J=G53 %c%.3f F%d\n", axis, value, feed_rate);
+                    snprintf(command, sizeof(command), "$J=G90 G21 G53 %c%.3f F%d\n", axis, value, feed_rate);
                     Serial.printf("Jogging to machine position: %s", command);
                 }
                 

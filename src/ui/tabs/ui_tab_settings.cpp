@@ -1,4 +1,6 @@
 #include "ui/tabs/ui_tab_settings.h"
+#include "ui/tabs/settings/ui_tab_settings_router.h"
+#include "ui/tabs/settings/ui_tab_settings_units.h"
 #include "ui/tabs/settings/ui_tab_settings_general.h"
 #include "ui/tabs/settings/ui_tab_settings_backup.h"
 #include "ui/tabs/settings/ui_tab_settings_power.h"
@@ -66,6 +68,8 @@ void UITabSettings::create(lv_obj_t *tab) {
     lv_obj_t *jog_tab = lv_tabview_add_tab(sub_tabview, "Jog");
     lv_obj_t *probe_tab = lv_tabview_add_tab(sub_tabview, "Probe");
     lv_obj_t *wcs_tab = lv_tabview_add_tab(sub_tabview, "WCS");
+    lv_obj_t *units_tab = lv_tabview_add_tab(sub_tabview, "Units");
+    lv_obj_t *router_tab = lv_tabview_add_tab(sub_tabview, "Router");
     lv_obj_t *about_tab = lv_tabview_add_tab(sub_tabview, "About");
     
     // Disable scrolling on sub-tabs
@@ -75,6 +79,8 @@ void UITabSettings::create(lv_obj_t *tab) {
     lv_obj_clear_flag(jog_tab, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_clear_flag(probe_tab, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_clear_flag(wcs_tab, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(units_tab, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(router_tab, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_clear_flag(about_tab, LV_OBJ_FLAG_SCROLLABLE);
     
     // Set background for sub-tabs
@@ -84,6 +90,8 @@ void UITabSettings::create(lv_obj_t *tab) {
     lv_obj_set_style_bg_color(jog_tab, UITheme::BG_MEDIUM, 0);
     lv_obj_set_style_bg_color(probe_tab, UITheme::BG_MEDIUM, 0);
     lv_obj_set_style_bg_color(wcs_tab, UITheme::BG_MEDIUM, 0);
+    lv_obj_set_style_bg_color(units_tab, UITheme::BG_MEDIUM, 0);
+    lv_obj_set_style_bg_color(router_tab, UITheme::BG_MEDIUM, 0);
     lv_obj_set_style_bg_color(about_tab, UITheme::BG_MEDIUM, 0);
     
     // Add 5px padding to all sub-tabs
@@ -93,6 +101,8 @@ void UITabSettings::create(lv_obj_t *tab) {
     lv_obj_set_style_pad_all(jog_tab, 5, 0);
     lv_obj_set_style_pad_all(probe_tab, 5, 0);
     lv_obj_set_style_pad_all(wcs_tab, 5, 0);
+    lv_obj_set_style_pad_all(units_tab, 5, 0);
+    lv_obj_set_style_pad_all(router_tab, 5, 0);
     lv_obj_set_style_pad_all(about_tab, 5, 0);
 
     // Get the actual tab buttons and style them directly with the teal accent color
@@ -131,6 +141,8 @@ void UITabSettings::create(lv_obj_t *tab) {
     createJogTab(jog_tab);
     createProbeTab(probe_tab);
     createWCSTab(wcs_tab);
+    UITabSettingsUnits::create(units_tab);
+    UITabSettingsRouter::create(router_tab);
     createAboutTab(about_tab);
 }
 

@@ -225,7 +225,8 @@ Before first use, home your machine:
 
 ### Starting a Job
 
-1. On the Files tab, start the G-code file
+1. On the Files tab, tap Play. The job screen shows what the file says about
+   itself (see [Job details in a file](#job-details-in-a-file)). Tap **Start**
 2. FluidTouch Status tab shows:
    - File name
    - Progress bar (0-100%)
@@ -241,8 +242,34 @@ Before first use, home your machine:
 - Tap **Resume** to continue
 
 **Stop:**
-- Press Stop button (Control → Actions)
+- Press STOP (Status tab, or Control → Actions)
+- With a router on a FluidNC user output (`M62`/`M63`, see **Settings → Router**),
+  STOP holds, then resets FluidNC once the machine stands still. That ends the
+  job and turns the router off. The position is kept
+- Without one, STOP is a safety-door hold that you can resume from. To end the
+  job, tap **Cancel Job** in the HOLD popup
 - Not to be used as an Emergency stop
+
+### Job details in a file
+
+CAM programs can put these comments near the start of a file (within the first
+60 lines). Each one is optional, one per line, and sizes are always in mm:
+
+```
+(BIT: 1/4 in flat end mill)
+(SIZE: X 0.000 to 698.500, Y 0.000 to 317.500, Z -19.050 to 5.000 mm)
+(TIME: 00:14:30)
+(FILE: 1 of 2)
+(NEXT: shelf-2.nc)
+(NEXTBIT: 1/8 in ball nose)
+(TRACE: shelf-trace.nc)
+```
+
+- `NEXT` names the file to run after a bit change. When the first file ends,
+  FluidTouch says which bit to put in and offers the next file
+- `TRACE` names a file that moves around the outline of the job without turning
+  the router on. **Trace outline** runs it, and only when the router is off
+- Both are file names without a folder, in the same folder as the file itself
 
 ### Job Monitoring
 

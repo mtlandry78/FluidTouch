@@ -44,6 +44,7 @@ enum MachineState {
 struct FluidNCStatus {
     // Machine state
     MachineState state;
+    int substate;  // Number after the state, e.g. 0 in "Hold:0" (stopped); -1 if none
     
     // Positions (X, Y, Z, A) in mm (or degrees for A)
     float mpos_x, mpos_y, mpos_z, mpos_a;  // Machine position
@@ -92,7 +93,7 @@ struct FluidNCStatus {
     bool pin_probe;
     
     // Constructor
-    FluidNCStatus() : state(STATE_DISCONNECTED),
+    FluidNCStatus() : state(STATE_DISCONNECTED), substate(-1),
                      mpos_x(0), mpos_y(0), mpos_z(0), mpos_a(0),
                      wpos_x(0), wpos_y(0), wpos_z(0), wpos_a(0),
                      wco_x(0), wco_y(0), wco_z(0), wco_a(0),
@@ -200,6 +201,13 @@ public:
     // Set callback for receiving raw messages (for file list, etc.)
     static void setMessageCallback(FluidNCMessageCallback callback);
     
+    // True while something is collecting a reply through the message callback
+    static bool hasMessageCallback() { return (bool)messageCallback; }
+    
+    // Counts errors, alarms and controller resets, so that a job can tell whether
+    // anything went wrong while it ran
+    static uint32_t faultCount() { return faults; }
+    
     // Clear message callback
     static void clearMessageCallback();
     
@@ -210,6 +218,8 @@ public:
     static void clearTerminalCallback();
     
 private:
+    static uint32_t faults;
+    static void countFault(const char* line);
     static websockets::WebsocketsClient webSocket;
     static FluidNCStatus currentStatus;
     static MachineConfig currentConfig;

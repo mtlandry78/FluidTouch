@@ -79,6 +79,9 @@ bool SettingsManager::exportSettings(const char* filepath) {
         axes["z"] = machine_configs[i].axis_z_enabled;
         axes["a"] = machine_configs[i].axis_a_enabled;
 
+        // Router output (0-7, -1 = automatic, -2 = none)
+        machine["router_output"] = machine_configs[i].router_output;
+
         // Macros (read from preferences for this machine)
         Preferences prefs;
         prefs.begin(PREFS_NAMESPACE, true);  // Read-only
@@ -136,6 +139,7 @@ bool SettingsManager::exportSettings(const char* filepath) {
     JsonObject ui = system["ui"].to<JsonObject>();
     ui["show_machine_select"] = prefs.getBool("show_mach_sel", true);
     ui["folders_on_top"] = prefs.getBool("folders_on_top", false);
+    ui["units"] = prefs.getUChar("units", 0);  // Units::Mode
     prefs.end();
     
     // Selected machine index
@@ -265,6 +269,7 @@ bool SettingsManager::importSettings(const char* filepath) {
             machine_configs[machine_index].axis_y_enabled = axes["y"] | true;
             machine_configs[machine_index].axis_z_enabled = axes["z"] | true;
             machine_configs[machine_index].axis_a_enabled = axes["a"] | false;
+            machine_configs[machine_index].router_output = machine["router_output"] | -1;
 
             // Macros
             JsonArray macrosArray = machine["macros"];
@@ -354,6 +359,7 @@ bool SettingsManager::importSettings(const char* filepath) {
             prefs.begin(PREFS_SYSTEM_NAMESPACE, false);  // Read-write
             prefs.putBool("show_mach_sel", ui["show_machine_select"] | true);
             prefs.putBool("folders_on_top", ui["folders_on_top"] | false);
+            prefs.putUChar("units", ui["units"] | 0);
             prefs.end();
         }
         

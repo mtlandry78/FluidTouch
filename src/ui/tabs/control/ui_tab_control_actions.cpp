@@ -3,6 +3,7 @@
 #include "ui/ui_common.h"
 #include "ui/wcs_config.h"
 #include "network/fluidnc_client.h"
+#include "network/router_control.h"
 #include "config.h"
 
 // Static member initialization
@@ -505,7 +506,5 @@ void UITabControlActions::onQuickStopClicked(lv_event_t *e) {
         return;
     }
     
-    Serial.println("[Actions] QUICK STOP - Sending Door Hold (0x84)");
-    char door_hold_cmd[2] = {0x84, 0x00};
-    FluidNCClient::sendCommand(door_hold_cmd);
+    RouterControl::stop();
 }
