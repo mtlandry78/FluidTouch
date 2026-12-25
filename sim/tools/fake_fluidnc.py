@@ -10,7 +10,10 @@ It speaks just enough of the FluidNC websocket protocol for FluidTouch:
 status reports (polled "?" or $Report/Interval auto-reports), $G parser
 state, jogging ($J=), homing ($H/$HX..), zeroing (G10 L20), feed hold /
 resume / reset, overrides, unlock and $Files/ListGcode (serving the folder
-given with --sd, or a few sample files). Anything else gets "ok".
+given with --sd, or a few sample files). Files in the --sd folder can be read
+with $File/ShowSome and run with $SD/Run (one line per 20 ms, G4 and M62/M63
+included). User digital output 0 is on gpio.26 and shows up in $SS and
+$GPIO/Dump. Anything else gets "ok".
 
 It also plays FluidNC's side of ESP-NOW (v4.0.4+) on UDP port 8182, for the
 simulator's ESP-NOW radio: $espnow/pair, $espnow/list, $espnow/unpair=<n> and
@@ -22,6 +25,7 @@ Test helpers (type them in the simulator's Terminal tab or console):
     $sim/msg=<text>  send [MSG:<text>]
     $sim/limit=XYZA  set limit pins (e.g. $sim/limit=X, or $sim/limit= to clear)
     $sim/probe=1|0   set probe pin
+    $sim/stuck=1|0   keep output 0 on through a reset (a failing relay driver)
     $sim/state=Door:0  report any state string (e.g. Door:0, Sleep, Bogus)
 """
 
@@ -52,8 +56,70 @@ class Machine:
         self.limits = ""
         self.probe = False
         self.busy_until = 0.0
+        self.outputs = {0: False}
+        self.stuck = False
+        self.job = None       # (path, lines) of the running file
+        self.job_line = 0
+        self.job_next = 0.0
+        self.job_dwell = False
+        self.hold_done = 0.0  # Hold:1 (slowing down) becomes Hold:0 then
+        self.held_state = "Idle"
+
+    def hold(self):
+        if self.state in ("Alarm", "Home") or self.state.startswith("Hold"):
+            return
+        if self.state == "Jog":  # A feed hold cancels a jog
+            self.state = "Idle"
+            return
+        moving = self.state == "Run"
+        self.held_state = self.state
+        self.state = "Hold:1" if moving else "Hold:0"
+        self.hold_done = time.monotonic() + 0.4
+
+    def reset(self):
+        """-> alarm number or None. Resetting while moving loses position."""
+        moving = self.state in ("Run", "Jog", "Home", "Hold:1")
+        self.job = None
+        if not self.stuck:
+            self.outputs = {n: False for n in self.outputs}
+        self.state = "Alarm" if moving or self.state == "Alarm" else "Idle"
+        return 3 if moving else None
+
+    def run_job(self):
+        path, lines = self.job
+        now = time.monotonic()
+        while self.job and now >= self.job_next:
+            if self.job_line >= len(lines):
+                self.job = None
+                self.state = "Idle"
+                return
+            line = re.sub(r"\(.*?\)|;.*", "", lines[self.job_line]).upper()
+            self.job_line += 1
+            self.job_dwell = False
+            self.job_next += 0.02
+            words = dict(re.findall(r"([A-Z])\s*(-?[\d.]+)", line))
+            if "M62" in line or "M64" in line:
+                self.outputs[int(words.get("P", 0))] = True
+            elif "M63" in line or "M65" in line:
+                self.outputs[int(words.get("P", 0))] = False
+            elif re.search(r"G0?4(?!\d)", line):
+                self.job_next += float(words.get("P", 0))
+                self.job_dwell = True
+            elif re.search(r"M0?0(?!\d)", line):
+                self.held_state, self.state = "Run", "Hold:0"
+                return
+            elif "G53" not in line:
+                for axis in "XYZ":
+                    if axis in words:
+                        i = AXES.index(axis)
+                        self.mpos[i] = float(words[axis]) + self.wco[i]
+            self.state = "Idle" if self.job_dwell else "Run"  # FluidNC is Idle in a dwell
 
     def tick(self):
+        if self.state == "Hold:1" and time.monotonic() >= self.hold_done:
+            self.state = "Hold:0"
+        if self.job and self.state in ("Run", "Idle"):
+            self.run_job()
         if self.state in ("Jog", "Home") and time.monotonic() >= self.busy_until:
             self.state = "Idle"
 
@@ -66,6 +132,9 @@ class Machine:
                   f"|Ov:{self.feed_ov},{self.rapid_ov},{self.spindle_ov}")
         if pins:
             report += f"|Pn:{pins}"
+        if self.job:
+            path, lines = self.job
+            report += f"|SD:{100 * self.job_line / len(lines):.2f},{path}"
         return report + ">"
 
 
@@ -121,6 +190,17 @@ def list_files(sd_root, path):
     return files, None
 
 
+def read_file(sd_root, path):
+    """-> lines of a file in the --sd folder, or None."""
+    if sd_root is None or not path.startswith("/sd/"):
+        return None
+    full = os.path.join(sd_root, path[len("/sd/"):])
+    if not os.path.isfile(full):
+        return None
+    with open(full, errors="replace") as f:
+        return f.read().splitlines()
+
+
 class Session:
     """One client channel. `out` takes controller output bytes (newline-terminated lines)."""
 
@@ -156,12 +236,22 @@ class Session:
         if ch == ord("?"):
             self.send(m.status())
         elif ch == ord("!"):
-            m.state = "Hold:0"
+            print(f"  <- ! in {m.state}")
+            m.hold()
         elif ch == ord("~"):
             if m.state.startswith("Hold"):
-                m.state = "Idle"
+                m.state = m.held_state
+                m.job_next = time.monotonic()
+            elif m.state.startswith("Door"):
+                m.state = m.held_state
+        elif ch == 0x84:
+            print(f"  <- door hold (0x84) in {m.state}")
+            m.held_state, m.state = m.state, "Door:0"
         elif ch == 0x18:
-            m.state = "Idle"
+            print(f"  <- reset (0x18) in {m.state}")
+            alarm = m.reset()
+            if alarm:
+                self.send(f"ALARM:{alarm}")
             self.send("Grbl 3.9 [FluidNC fake (sim) '$' for help]")
         elif ch == 0x85:
             if m.state == "Jog":
@@ -192,6 +282,48 @@ class Session:
         if up.startswith("$REPORT/INTERVAL="):
             self.report_interval = int(line.split("=", 1)[1] or 0)
             self.send(f"[MSG:INFO: Report/Interval={self.report_interval}]")
+            self.send("ok")
+        elif up == "$SS":
+            self.send("[MSG:INFO: FluidNC fake server (sim)]")
+            self.send("[MSG:INFO: Machine LowRider]")
+            self.send("[MSG:INFO: User Digital Output: 0 on Pin:gpio.26]")
+            self.send("[MSG:INFO: Probe Pin: gpio.36]")
+            self.send("ok")
+        elif up in ("$GD", "$GPIO/DUMP"):
+            self.send("25 GPIO25 O0")
+            self.send(f"26 GPIO26 O{67108864 if m.outputs.get(0) else 0}")
+            self.send("36 GPIO36 I1")
+            self.send("Input Matrix")
+            self.send("0 SPICLK 6")
+            self.send("ok")
+        elif re.match(r"M6[2-5]\s*P\d", up):
+            if m.state != "Idle":
+                self.send("error:9")
+                return
+            m.outputs[int(re.search(r"P(\d+)", up).group(1))] = up[:3] in ("M62", "M64")
+            self.send("ok")
+        elif up.startswith("$FILE/SHOWSOME="):
+            count, _, path = line.split("=", 1)[1].partition(",")
+            if m.state not in ("Idle", "Alarm"):
+                self.send("error:8")
+                return
+            lines = read_file(self.sd_root, path)
+            reply = {"file_lines": lines[:int(count)], "path": path} if lines is not None else \
+                    {"file_lines": [], "error": "Cannot open file"}
+            text = json.dumps(reply, separators=(",", ":"))
+            for i in range(0, len(text), 100):
+                self.send("[JSON:" + text[i:i + 100] + "]")
+            self.send("ok")
+        elif up.startswith("$SD/RUN="):
+            path = line.split("=", 1)[1]
+            lines = read_file(self.sd_root, path)
+            if m.state != "Idle" or not lines:
+                self.send("error:8" if m.state != "Idle" else "error:60")
+                return
+            m.job, m.job_line, m.job_next = (path, lines), 0, time.monotonic()
+            self.send("ok")
+        elif up.startswith("$SIM/STUCK="):
+            m.stuck = line.split("=", 1)[1].strip() == "1"
             self.send("ok")
         elif up == "$G":
             self.send("[GC:G0 G54 G17 G21 G90 G94 M5 M9 T0 F0 S0]")
@@ -714,6 +846,7 @@ async def main():
     parser.add_argument("--port", type=int, default=81)
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--sd", help="folder to serve as the controller's SD card (default: sample files)")
+    parser.add_argument("--stuck", action="store_true", help="start with $sim/stuck=1")
     parser.add_argument("--espnow-port", type=int, default=8182, help="UDP port for simulated ESP-NOW (0 = off)")
     parser.add_argument("--espnow-channel", type=int, default=6, help="WiFi channel FluidNC is on (1-13)")
     parser.add_argument("--espnow-pair", action="store_true", help="open the 60 s pairing window at startup")
@@ -723,6 +856,7 @@ async def main():
     parser.add_argument("--hostname", default="fakefluidnc")
     args = parser.parse_args()
     machine = Machine()
+    machine.stuck = args.stuck
     server = await asyncio.start_server(lambda r, w: handle_client(r, w, machine, args.sd), args.host, args.port)
     print(f"Fake FluidNC listening on ws://{args.host}:{args.port}/ (Ctrl+C to stop)")
     if args.espnow_port:

@@ -111,7 +111,7 @@ and namespaces longer than 15 characters are rejected. Both cases print a
 
 `sim/tools/fake_fluidnc.py` is a small FluidNC stand-in that uses only the
 Python standard library. It handles status reports, auto-reporting, `$G`,
-jogging, homing, zeroing, overrides, hold/resume and file listing.
+jogging, homing, zeroing, overrides, hold/resume, file listing and running files.
 
 ```powershell
 python sim\tools\fake_fluidnc.py --port 81              # sample file list
@@ -128,9 +128,11 @@ simulator's **Terminal** tab:
 | `$sim/msg=Hello` | Send `[MSG:Hello]` |
 | `$sim/limit=XZ` | Trigger the X and Z limit pins. `$sim/limit=` clears them |
 | `$sim/probe=1` | Trigger the probe pin (`0` to clear) |
+| `$sim/stuck=1` | Keep output 0 on through a reset, to test the check after STOP |
 | `$sim/state=Door:0` | Report any state string, e.g. `Door:0`, `Sleep`, or an unknown one to test "DISCONNECTED" |
 
-The fake server doesn't implement uploads (HTTP) or running jobs.
+With `--sd`, files can be opened and run. User output 0 (`M62 P0`) behaves
+like a relay on `gpio.26`. The fake server doesn't implement uploads (HTTP).
 
 #### ESP-NOW
 
