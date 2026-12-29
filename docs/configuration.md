@@ -166,7 +166,9 @@ uart_channel3:
 
 **Settings → Jog**
 
-Configure default jogging behavior:
+Configure default jogging behavior.
+
+The fields use the units chosen in **Settings → Units**. With inches, type lengths as `1/4`, `0.25`, `3 1/2` or `1' 6` (a number without a mark is inches) and feed rates in in/min. The A row always stays in FluidNC's own units.
 
 ### XY Max Feed Rate
 
@@ -200,12 +202,14 @@ Configure default jogging behavior:
 
 - **Format:** Comma-separated values (e.g., `100,50,10,1,0.1`)
 - **Default:** `100,50,10,1,0.1`
+- **With inches:** A separate list, default `1', 1, 1/4, 1/16, .01`
 - **Usage:** Defines the step size buttons shown in the XY jog section
 
 ### Z Steps
 
 - **Format:** Comma-separated values (e.g., `50,25,10,1,0.1`)
 - **Default:** `50,25,10,1,0.1`
+- **With inches:** A separate list, default `1, 1/4, 1/16, .01, .001`
 - **Usage:** Defines the step size buttons shown in the Z jog section
 
 ### A Steps
@@ -221,7 +225,7 @@ Configure default jogging behavior:
 
 **Settings → Probe**
 
-Default values for touch probe operations:
+Default values for touch probe operations. With inches chosen in **Settings → Units**, type them as inches, such as `1/2`, and the feed rate in in/min.
 
 ### Feed Rate
 

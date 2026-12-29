@@ -156,24 +156,146 @@ const char *Units::formatFeedWithUnit(char *buf, size_t size, float mm_per_min) 
     return buf;
 }
 
+// A fraction of an inch in 64ths or coarser, "3/16". False if it is not one.
+static bool formatFraction(char *buf, size_t size, double inches, double tolerance) {
+    for (int denominator = 2; denominator <= 64; denominator *= 2) {
+        double numerator = round(inches * denominator);
+        if (numerator >= 1 && numerator < denominator && fabs(inches - numerator / denominator) < tolerance) {
+            snprintf(buf, size, "%d/%d", (int)numerator, denominator);
+            return true;
+        }
+    }
+    return false;
+}
+
+// Number without trailing zeros
+static void formatShort(char *buf, size_t size, double value, int decimals) {
+    snprintf(buf, size, "%.*f", decimals, value);
+    if (!strchr(buf, '.')) return;
+    char *end = buf + strlen(buf) - 1;
+    while (*end == '0') *end-- = '\0';
+    if (*end == '.') *end = '\0';
+}
+
 const char *Units::formatStep(char *buf, size_t size, float mm) {
     if (current == MM) {
         snprintf(buf, size, "%g", mm);
         return buf;
     }
     float inches = mm / MM_PER_INCH;
-    if (current == FEET_INCHES && fabsf(inches - 12) < 0.0005f) {
-        snprintf(buf, size, "1'");
+    float feet = roundf(inches / 12);
+    if (current == FEET_INCHES && feet >= 1 && fabsf(inches - feet * 12) < 0.0005f) {
+        snprintf(buf, size, "%.0f'", feet);
         return buf;
     }
-    for (int denominator = 2; denominator <= 64; denominator *= 2) {
-        if (fabsf(inches * denominator - 1) < 0.0005f) {
-            snprintf(buf, size, "1/%d\"", denominator);
-            return buf;
-        }
+    if (formatFraction(buf, size, inches, 0.00001)) {
+        size_t len = strlen(buf);
+        snprintf(buf + len, size - len, "\"");
+        return buf;
     }
     snprintf(buf, size, "%g\"", roundf(inches * 1000) / 1000);
     // ".01" instead of "0.01" to fit the small step buttons
     if (buf[0] == '0' && buf[1] == '.') memmove(buf, buf + 1, strlen(buf));
     return buf;
+}
+
+const char *Units::formatEntry(char *buf, size_t size, float mm) {
+    if (current == MM) {
+        formatShort(buf, size, mm, 3);
+        return buf;
+    }
+    double inches = round((double)mm / MM_PER_INCH * 1e6) / 1e6;  // Float noise
+    char number[24];
+    if (current == INCHES) {
+        formatShort(number, sizeof(number), inches, 4);
+        snprintf(buf, size, "%s\"", number);
+        return buf;
+    }
+
+    int feet = (int)((inches + 0.00005) / 12);
+    inches -= feet * 12.0;
+    if (inches < 0.00005) inches = 0;
+    size_t len = 0;
+    buf[0] = '\0';
+    if (feet) {
+        len = snprintf(buf, size, "%d'", feet);
+        if (inches == 0 || len >= size) return buf;
+        len += snprintf(buf + len, size - len, " ");
+        if (len >= size) return buf;
+    }
+    double whole = floor(inches);
+    if (formatFraction(number, sizeof(number), inches - whole, 0.00001)) {
+        if (whole > 0) snprintf(buf + len, size - len, "%.0f %s\"", whole, number);
+        else snprintf(buf + len, size - len, "%s\"", number);
+    } else {
+        formatShort(number, sizeof(number), inches, 4);
+        snprintf(buf + len, size - len, "%s\"", number);
+    }
+    return buf;
+}
+
+const char *Units::formatFeedEntry(char *buf, size_t size, float mm_per_min) {
+    if (imperial()) formatShort(buf, size, mm_per_min / MM_PER_INCH, 1);
+    else snprintf(buf, size, "%.0f", mm_per_min);
+    return buf;
+}
+
+bool Units::readEntry(const char *text, float *mm) {
+    char shown[32];
+    if (strcmp(text, formatEntry(shown, sizeof(shown), *mm)) == 0) return true;
+    float value;
+    if (!parse(text, &value) || value < 0) return false;
+    *mm = value;
+    return true;
+}
+
+bool Units::readFeedEntry(const char *text, int *mm_per_min) {
+    char shown[32];
+    if (strcmp(text, formatFeedEntry(shown, sizeof(shown), *mm_per_min)) == 0) return true;
+    double value;
+    const char *p = text;
+    skipSpaces(p);
+    if (!parseNumber(p, &value)) return false;
+    skipSpaces(p);
+    if (*p) return false;
+    if (imperial()) value *= MM_PER_INCH;
+    *mm_per_min = (int)lround(fmin(value, 1000000));
+    return true;
+}
+
+int Units::parseStepList(const char *text, float *mm, int max, const char **error) {
+    int count = 0;
+    while (true) {
+        char item[24];
+        size_t len = strcspn(text, ",");
+        bool last = text[len] == '\0';
+        if (len >= sizeof(item)) {
+            *error = "Value too long";
+            return 0;
+        }
+        memcpy(item, text, len);
+        item[len] = '\0';
+        text += len + (last ? 0 : 1);
+        if (strspn(item, " ") == len) {  // "10,1," is fine
+            if (!last) continue;
+            if (count == 0) *error = "Step list cannot be empty";
+            return count;
+        }
+        if (count == max) {
+            *error = "Maximum 5 values allowed";
+            return 0;
+        }
+        float value;
+        if (!parse(item, &value)) {
+            *error = imperial() ? "Use values like 1/4, 0.25 or 1'" : "Invalid number format";
+            return 0;
+        }
+        // 0.0099 and not 0.01, which a float can't hold exactly
+        if (value < 0.0099f || value > 10000.0f) {
+            *error = imperial() ? "Values must be 0.001\" to 32'" : "Values must be 0.01-10000";
+            return 0;
+        }
+        mm[count++] = value;
+        if (last) return count;
+    }
 }

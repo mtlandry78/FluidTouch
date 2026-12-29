@@ -105,6 +105,100 @@ static void testUnits() {
     check(strcmp(Units::formatFeedWithUnit(buf, sizeof(buf), 3000), "118 in/min") == 0, "feed 118 in/min");
 }
 
+static void entry(float mm, const char *expected) {
+    char buf[32];
+    Units::formatEntry(buf, sizeof(buf), mm);
+    check(strcmp(buf, expected) == 0, std::to_string(mm) + " mm in a field is " + buf + ", not " + expected);
+    float back = -1;
+    check(Units::parse(buf, &back) && fabsf(back - mm) < 0.002f, std::string("field round trip of ") + buf);
+    float same = mm;
+    check(Units::readEntry(buf, &same) && same == mm, std::string("unedited field changed ") + buf);
+}
+
+static void testEntries() {
+    char buf[32];
+    float mm;
+    int feed;
+
+    use(Units::MM);
+    entry(10, "10");
+    entry(0, "0");
+    entry(19.05f, "19.05");
+    entry(100, "100");
+    feed = 3000;
+    check(Units::readFeedEntry("2500", &feed) && feed == 2500, "mm feed");
+
+    use(Units::INCHES);
+    entry(6.35f, "0.25\"");
+    entry(1.5875f, "0.0625\"");
+    entry(304.8f, "12\"");
+
+    use(Units::FEET_INCHES);
+    entry(0, "0\"");
+    entry(6.35f, "1/4\"");
+    entry(12.7f, "1/2\"");
+    entry(1.5875f, "1/16\"");
+    entry(4.7625f, "3/16\"");
+    entry(38.1f, "1 1/2\"");
+    entry(304.8f, "1'");
+    entry(304.799f, "1'");
+    entry(457.2f, "1' 6\"");
+    entry(466.725f, "1' 6 3/8\"");
+    entry(311.15f, "1' 1/4\"");
+    entry(10, "0.3937\"");
+    entry(0.0254f, "0.001\"");
+    for (float v = 0; v < 1300; v += 0.77f) {
+        float same = v, back = -1;
+        Units::formatEntry(buf, sizeof(buf), v);
+        check(Units::readEntry(buf, &same) && same == v, std::string("unedited ") + buf);
+        check(Units::parse(buf, &back) && fabsf(back - v) < 0.002f, std::string("field round trip of ") + buf);
+    }
+    mm = 10;
+    check(Units::readEntry("3/8", &mm) && fabsf(mm - 9.525f) < 0.001f, "edited field");
+    for (const char *bad : {"", " ", "-1", "abc", "1/0", "1,2"}) {
+        mm = 10;
+        check(!Units::readEntry(bad, &mm) && mm == 10, std::string("field accepted ") + bad);
+    }
+
+    // Feed rates: a saved 3000 mm/min stays 3000 until it is edited
+    check(strcmp(Units::formatFeedEntry(buf, sizeof(buf), 3000), "118.1") == 0, "feed field");
+    feed = 3000;
+    check(Units::readFeedEntry("118.1", &feed) && feed == 3000, "unedited feed");
+    check(Units::readFeedEntry("100", &feed) && feed == 2540, "100 in/min");
+    check(strcmp(Units::formatFeedEntry(buf, sizeof(buf), feed), "100") == 0, "100 in/min shown again");
+    for (int tenths = 4; tenths < 4000; tenths++) {
+        char typed[16];
+        snprintf(typed, sizeof(typed), tenths % 10 ? "%d.%d" : "%d", tenths / 10, tenths % 10);
+        feed = 1;
+        check(Units::readFeedEntry(typed, &feed) && strcmp(Units::formatFeedEntry(buf, sizeof(buf), feed), typed) == 0,
+              std::string("feed typed ") + typed + " shown as " + buf);
+    }
+    for (const char *bad : {"", "-5", "1/2", "fast"}) {
+        check(!Units::readFeedEntry(bad, &feed), std::string("feed accepted ") + bad);
+    }
+
+    // Jog step lists
+    float steps[5];
+    const char *error = nullptr;
+    check(Units::parseStepList("1', 1, 1/4, 1/16, .01", steps, 5, &error) == 5 && fabsf(steps[0] - 304.8f) < 0.001f &&
+          fabsf(steps[3] - 1.5875f) < 0.0001f && fabsf(steps[4] - 0.254f) < 0.0001f, "inch steps");
+    check(Units::parseStepList("1 1/2\",.001,", steps, 5, &error) == 2 && fabsf(steps[0] - 38.1f) < 0.001f, "short list");
+    for (const char *bad : {"", " , ", "1,2,3,4,5,6", "1,x", "0", "1,-1", "99'"}) {
+        error = nullptr;
+        check(Units::parseStepList(bad, steps, 5, &error) == 0 && error, std::string("list accepted ") + bad);
+    }
+    use(Units::MM);
+    check(Units::parseStepList("100,50,10,1,0.1", steps, 5, &error) == 5 && steps[0] == 100 && fabsf(steps[4] - 0.1f) < 1e-6f, "mm steps");
+    check(Units::parseStepList("0.01", steps, 5, &error) == 1, "smallest mm step");
+    check(Units::parseStepList("1/4", steps, 5, &error) == 0, "no fractions in mm");
+
+    use(Units::FEET_INCHES);
+    check(strcmp(Units::formatStep(buf, sizeof(buf), 609.6f), "2'") == 0, "step 2'");
+    check(strcmp(Units::formatStep(buf, sizeof(buf), 4.7625f), "3/16\"") == 0, "step 3/16");
+    check(strcmp(Units::formatStep(buf, sizeof(buf), 0.0254f), ".001\"") == 0, "step .001");
+    check(strcmp(Units::formatStep(buf, sizeof(buf), 38.1f), "1.5\"") == 0, "step 1.5");
+}
+
 static void testJobInfo() {
     JobInfo info;
     info.clear();
@@ -161,6 +255,7 @@ static void testRouterLines() {
 int main() {
     g_data_dir = (std::filesystem::temp_directory_path() / "fluidtouch_units_test").string();
     testUnits();
+    testEntries();
     testJobInfo();
     testEstimate();
     testRouterLines();

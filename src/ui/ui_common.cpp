@@ -1842,3 +1842,44 @@ bool UICommon::isAxisEnabled(char axis) {
     }
 }
 
+void UICommon::setInchKeyboard(lv_obj_t *keyboard, bool with_comma) {
+    static const char *const map[] = {
+        "1", "2", "3", "'", "\"", LV_SYMBOL_BACKSPACE, "\n",
+        "4", "5", "6", "/", ".", LV_SYMBOL_LEFT, "\n",
+        "7", "8", "9", "0", "space", LV_SYMBOL_RIGHT, "\n",
+        LV_SYMBOL_KEYBOARD, LV_SYMBOL_OK, ""};
+    static const char *const list_map[] = {
+        "1", "2", "3", "'", "\"", LV_SYMBOL_BACKSPACE, "\n",
+        "4", "5", "6", "/", ".", LV_SYMBOL_LEFT, "\n",
+        "7", "8", "9", "0", ",", LV_SYMBOL_RIGHT, "\n",
+        LV_SYMBOL_KEYBOARD, "space", LV_SYMBOL_OK, ""};
+    const lv_buttonmatrix_ctrl_t key = (lv_buttonmatrix_ctrl_t)1;
+    const lv_buttonmatrix_ctrl_t special = (lv_buttonmatrix_ctrl_t)(LV_BUTTONMATRIX_CTRL_CHECKED | 1);
+    const lv_buttonmatrix_ctrl_t close =
+        (lv_buttonmatrix_ctrl_t)(LV_BUTTONMATRIX_CTRL_NO_REPEAT | LV_BUTTONMATRIX_CTRL_CLICK_TRIG | LV_BUTTONMATRIX_CTRL_CHECKED | 1);
+    static const lv_buttonmatrix_ctrl_t ctrl[] = {
+        key, key, key, key, key, special,
+        key, key, key, key, key, special,
+        key, key, key, key, key, special,
+        close, close};
+    static const lv_buttonmatrix_ctrl_t list_ctrl[] = {
+        key, key, key, key, key, special,
+        key, key, key, key, key, special,
+        key, key, key, key, key, special,
+        close, key, close};
+    lv_keyboard_mode_t mode = with_comma ? LV_KEYBOARD_MODE_USER_2 : LV_KEYBOARD_MODE_USER_1;
+    // The keyboard types the text on a key. None of the letters in "space" are
+    // accepted by the length fields, so that key only does what this adds.
+    lv_event_cb_t type_space = [](lv_event_t *e) {
+        lv_obj_t *kb = (lv_obj_t *)lv_event_get_target(e);
+        uint32_t button = lv_buttonmatrix_get_selected_button(kb);
+        if (button == LV_BUTTONMATRIX_BUTTON_NONE) return;
+        const char *text = lv_buttonmatrix_get_button_text(kb, button);
+        lv_obj_t *ta = lv_keyboard_get_textarea(kb);
+        if (ta && text && strcmp(text, "space") == 0) lv_textarea_add_char(ta, ' ');
+    };
+    lv_obj_remove_event_cb(keyboard, type_space);  // Only once, however often this is called
+    lv_obj_add_event_cb(keyboard, type_space, LV_EVENT_VALUE_CHANGED, nullptr);
+    lv_keyboard_set_map(keyboard, mode, with_comma ? list_map : map, with_comma ? list_ctrl : ctrl);
+    lv_keyboard_set_mode(keyboard, mode);
+}

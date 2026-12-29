@@ -25,8 +25,12 @@ public:
     static int getMaxXYFeed();
     static int getMaxZFeed();
     static int getMaxAFeed();
+    // Lists for the chosen units: the mm lists or the inch lists
     static const char* getXYSteps();
     static const char* getZSteps();
+    // The same lists as values in mm; at least one
+    static int getXYStepValues(float *mm, int max);
+    static int getZStepValues(float *mm, int max);
     static const char* getASteps();
     
     // Setters for updating values (used by event handlers)
@@ -57,6 +61,8 @@ private:
     static char xy_steps[64];
     static char z_steps[64];
     static char a_steps[64];
+    static char xy_steps_in[64];
+    static char z_steps_in[64];
     
     // Keyboard
     static lv_obj_t *keyboard;

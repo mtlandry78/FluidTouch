@@ -37,6 +37,25 @@ public:
     // Jog step in mm -> "10", "0.1", or 1", 1/16", .01"
     static const char *formatStep(char *buf, size_t size, float mm);
 
+    // For text fields. The text is short and exact enough to be saved again:
+    // "6.35", 0.25" or, with feet and inches, 1/4" and 1' 2 1/2".
+    static const char *formatEntry(char *buf, size_t size, float mm);
+    static const char *formatFeedEntry(char *buf, size_t size, float mm_per_min);
+    // Read a text field. The value going in is the one the field was filled
+    // with, and text that still shows it leaves it as it is, so that saving
+    // again never rounds. False if the text is not a length or feed rate >= 0.
+    static bool readEntry(const char *text, float *mm);
+    static bool readFeedEntry(const char *text, int *mm_per_min);
+    // Characters the text fields accept
+    static const char *entryChars() { return imperial() ? "0123456789.'\"/ " : "0123456789."; }
+    static const char *listChars() { return imperial() ? "0123456789.'\"/ ," : "0123456789., "; }
+    static const char *feedChars() { return imperial() ? "0123456789." : "0123456789"; }
+    // "mm", "in" or "ft/in", for the label of a length field
+    static const char *lengthUnit() { return current == MM ? "mm" : current == INCHES ? "in" : "ft/in"; }
+    // Comma-separated jog steps -> mm. Returns how many there are, or 0 with a
+    // message in *error if the list is empty, too long or has a bad value.
+    static int parseStepList(const char *text, float *mm, int max, const char **error);
+
 private:
     static Mode current;
 };

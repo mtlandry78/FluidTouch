@@ -1119,42 +1119,8 @@ void UITabControlJog::update_a_step_display() {
 
 // Parse comma-separated step values from settings
 void UITabControlJog::parseStepValues() {
-    // The configured steps are in mm. In inches, use steps that make sense there.
-    if (Units::imperial()) {
-        static const float xy_inches[] = {12, 1, 0.25f, 0.0625f, 0.01f};
-        static const float z_inches[] = {1, 0.25f, 0.0625f, 0.01f, 0.001f};
-        xy_step_count = z_step_count = 5;
-        for (int i = 0; i < 5; i++) {
-            xy_step_values[i] = xy_inches[i] * 25.4f;
-            z_step_values[i] = z_inches[i] * 25.4f;
-        }
-    } else {
-        // Parse XY step values
-        const char* xy_steps_str = UITabSettingsJog::getXYSteps();
-        xy_step_count = 0;
-        char xy_buffer[64];
-        strncpy(xy_buffer, xy_steps_str, sizeof(xy_buffer) - 1);
-        xy_buffer[sizeof(xy_buffer) - 1] = '\0';
-    
-        char* token = strtok(xy_buffer, ",");
-        while (token != nullptr && xy_step_count < 5) {
-            xy_step_values[xy_step_count++] = atof(token);
-            token = strtok(nullptr, ",");
-        }
-    
-        // Parse Z step values
-        const char* z_steps_str = UITabSettingsJog::getZSteps();
-        z_step_count = 0;
-        char z_buffer[64];
-        strncpy(z_buffer, z_steps_str, sizeof(z_buffer) - 1);
-        z_buffer[sizeof(z_buffer) - 1] = '\0';
-    
-        token = strtok(z_buffer, ",");
-        while (token != nullptr && z_step_count < 5) {
-            z_step_values[z_step_count++] = atof(token);
-            token = strtok(nullptr, ",");
-        }
-    }
+    xy_step_count = UITabSettingsJog::getXYStepValues(xy_step_values, 5);
+    z_step_count = UITabSettingsJog::getZStepValues(z_step_values, 5);
     
     // Parse A step values (if A-axis is enabled)
     if (UICommon::isAAxisEnabled()) {

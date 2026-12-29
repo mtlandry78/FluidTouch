@@ -64,6 +64,8 @@ bool SettingsManager::exportSettings(const char* filepath) {
         jog["xy_steps"] = machine_configs[i].jog_xy_steps;
         jog["z_steps"] = machine_configs[i].jog_z_steps;
         jog["a_steps"] = machine_configs[i].jog_a_steps;
+        jog["xy_steps_in"] = machine_configs[i].jog_xy_steps_in;
+        jog["z_steps_in"] = machine_configs[i].jog_z_steps_in;
         
         // Probe settings
         JsonObject probe = machine["probe"].to<JsonObject>();
@@ -255,6 +257,12 @@ bool SettingsManager::importSettings(const char* filepath) {
             strncpy(machine_configs[machine_index].jog_a_steps, 
                     jog["a_steps"] | "50,25,10,1,0.1", 
                     sizeof(machine_configs[machine_index].jog_a_steps) - 1);
+            strncpy(machine_configs[machine_index].jog_xy_steps_in,
+                    jog["xy_steps_in"] | DEFAULT_XY_STEPS_IN,
+                    sizeof(machine_configs[machine_index].jog_xy_steps_in) - 1);
+            strncpy(machine_configs[machine_index].jog_z_steps_in,
+                    jog["z_steps_in"] | DEFAULT_Z_STEPS_IN,
+                    sizeof(machine_configs[machine_index].jog_z_steps_in) - 1);
             
             // Probe settings
             JsonObject probe = machine["probe"];

@@ -6,6 +6,10 @@
 
 #define MAX_MACHINES 4
 
+// Jog steps when the display shows inches; a bare number is inches
+#define DEFAULT_XY_STEPS_IN "1', 1, 1/4, 1/16, .01"
+#define DEFAULT_Z_STEPS_IN "1, 1/4, 1/16, .01, .001"
+
 // NVS-stable numeric values - DO NOT reorder existing entries.
 // CONN_UART/CONN_WIFI keep the original CONN_WIRED/CONN_WIRELESS numeric values
 // so existing machine configurations in NVS continue to load correctly.
@@ -58,11 +62,13 @@ struct MachineConfig {
     char jog_xy_steps[64];   // XY step values (comma-separated, e.g., "100,50,10,1,0.1")
     char jog_z_steps[64];    // Z step values (comma-separated)
     char jog_a_steps[64];    // A step values (comma-separated)
+    char jog_xy_steps_in[64]; // XY step values used when the display shows inches
+    char jog_z_steps_in[64];  // Z step values used when the display shows inches
     
     // Probe control defaults
     int probe_feed_rate;     // Default probe feed rate (mm/min)
-    int probe_max_distance;  // Default max probe distance (mm)
-    int probe_retract;       // Default retract distance (mm)
+    float probe_max_distance; // Default max probe distance (mm)
+    float probe_retract;     // Default retract distance (mm)
     float probe_thickness;   // Default probe thickness (mm, 1 decimal place)
 
     // Axis configuration - consistent axis_<letter>_enabled naming for X/Y/Z/A
@@ -92,6 +98,8 @@ struct MachineConfig {
         strcpy(jog_xy_steps, "100,50,10,1,0.1");
         strcpy(jog_z_steps, "50,25,10,1,0.1");
         strcpy(jog_a_steps, "50,25,10,1,0.1");
+        strcpy(jog_xy_steps_in, DEFAULT_XY_STEPS_IN);
+        strcpy(jog_z_steps_in, DEFAULT_Z_STEPS_IN);
     }
 };
 

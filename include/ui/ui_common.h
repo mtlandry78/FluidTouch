@@ -26,6 +26,8 @@ public:
     
     // Dialog functions
     static void showMachineSelectConfirmDialog();
+    // Keys for lengths in feet and inches: digits . ' " / and space, plus a comma for lists
+    static void setInchKeyboard(lv_obj_t *keyboard, bool with_comma = false);
     static void hideMachineSelectConfirmDialog();
     static void showPowerOffConfirmDialog();
     static void showConnectingPopup(const char *machine_name, const char *ssid);

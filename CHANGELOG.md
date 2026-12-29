@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Router button** on the Status tab for a router that FluidNC switches through a user output (`M62`/`M63`). It shows the state read back from the controller's pin, and asks before it turns the router on. FluidTouch finds the output by itself; change it in **Settings > Router**
 - **Feet and inches** (or decimal inches) for positions, go-to, jog steps, feed rates and job sizes. Choose in **Settings > Units**. Commands to FluidNC stay in mm
+  - **Settings > Jog**, **Settings > Probe** and the Probe page take inches too: `1/4`, `0.25`, `3 1/2` or `1' 6`, with a keyboard that has those keys
+  - Inches and millimeters each have their own jog step list
 - **Job screen** before a file runs: bit, size, depth and run time from comments in the file, a warning when the file switches a different output than the router's, and an optional outline trace with the router off
 - **Guided bit change** when a file names the next one: which bit to put in, whether the router is off, and a warning when Z zero hasn't been set again
 - **Cancel Job** in the HOLD popup

@@ -7,6 +7,36 @@
 MachineConfig MachineConfigManager::cached_machines[MAX_MACHINES];
 bool MachineConfigManager::cache_valid = false;
 
+// Inch step lists are only stored when they differ from the defaults
+static void loadInchSteps(Preferences &prefs, const String &key, char (&steps)[64], const char *fallback) {
+    steps[0] = '\0';
+    if (prefs.isKey(key.c_str())) prefs.getString(key.c_str(), steps, sizeof(steps));
+    if (steps[0] == '\0') strcpy(steps, fallback);
+}
+
+static void saveInchSteps(Preferences &prefs, const String &key, const char *steps, const char *fallback) {
+    if (strcmp(steps, fallback) != 0) prefs.putString(key.c_str(), steps);
+    else if (prefs.isKey(key.c_str())) prefs.remove(key.c_str());
+}
+
+// Probe distances used to be whole millimeters. That key is still written, so
+// an older version keeps working, and the exact value (1/16" is 1.5875 mm) has
+// a key of its own. If the two don't agree, an older version saved last.
+static float loadDistance(Preferences &prefs, const String &key, int fallback) {
+    int whole = prefs.getInt(key.c_str(), fallback);
+    String exact_key = key + "_x";
+    if (!prefs.isKey(exact_key.c_str())) return whole;
+    float exact = prefs.getFloat(exact_key.c_str(), whole);
+    return lroundf(exact) == whole ? exact : whole;
+}
+
+static void saveDistance(Preferences &prefs, const String &key, float mm) {
+    prefs.putInt(key.c_str(), (int)lroundf(mm));
+    String exact_key = key + "_x";
+    if (mm != roundf(mm)) prefs.putFloat(exact_key.c_str(), mm);
+    else if (prefs.isKey(exact_key.c_str())) prefs.remove(exact_key.c_str());
+}
+
 void MachineConfigManager::loadMachines(MachineConfig machines[MAX_MACHINES]) {
     // If cache is valid, copy from cache instead of reading NVS
     if (cache_valid) {
@@ -61,11 +91,13 @@ void MachineConfigManager::loadMachines(MachineConfig machines[MAX_MACHINES]) {
             if (strlen(machines[i].jog_xy_steps) == 0) strcpy(machines[i].jog_xy_steps, "100,50,10,1,0.1");
             if (strlen(machines[i].jog_z_steps) == 0) strcpy(machines[i].jog_z_steps, "50,25,10,1,0.1");
             if (strlen(machines[i].jog_a_steps) == 0) strcpy(machines[i].jog_a_steps, "50,25,10,1,0.1");
+            loadInchSteps(prefs, prefix + "jxy_sti", machines[i].jog_xy_steps_in, DEFAULT_XY_STEPS_IN);
+            loadInchSteps(prefs, prefix + "jz_sti", machines[i].jog_z_steps_in, DEFAULT_Z_STEPS_IN);
             
             // Load probe settings (with defaults if not present)
             machines[i].probe_feed_rate = prefs.getInt((prefix + "p_feed").c_str(), 100);
-            machines[i].probe_max_distance = prefs.getInt((prefix + "p_dist").c_str(), 10);
-            machines[i].probe_retract = prefs.getInt((prefix + "p_ret").c_str(), 2);
+            machines[i].probe_max_distance = loadDistance(prefs, prefix + "p_dist", 10);
+            machines[i].probe_retract = loadDistance(prefs, prefix + "p_ret", 2);
             machines[i].probe_thickness = prefs.getFloat((prefix + "p_thick").c_str(), 0.0f);
 
             // Load axis configuration
@@ -127,11 +159,13 @@ void MachineConfigManager::saveMachines(const MachineConfig machines[MAX_MACHINE
             prefs.putString((prefix + "jxy_sts").c_str(), machines[i].jog_xy_steps);
             prefs.putString((prefix + "jz_sts").c_str(), machines[i].jog_z_steps);
             prefs.putString((prefix + "ja_sts").c_str(), machines[i].jog_a_steps);
+            saveInchSteps(prefs, prefix + "jxy_sti", machines[i].jog_xy_steps_in, DEFAULT_XY_STEPS_IN);
+            saveInchSteps(prefs, prefix + "jz_sti", machines[i].jog_z_steps_in, DEFAULT_Z_STEPS_IN);
             
             // Save probe settings
             prefs.putInt((prefix + "p_feed").c_str(), machines[i].probe_feed_rate);
-            prefs.putInt((prefix + "p_dist").c_str(), machines[i].probe_max_distance);
-            prefs.putInt((prefix + "p_ret").c_str(), machines[i].probe_retract);
+            saveDistance(prefs, prefix + "p_dist", machines[i].probe_max_distance);
+            saveDistance(prefs, prefix + "p_ret", machines[i].probe_retract);
             prefs.putFloat((prefix + "p_thick").c_str(), machines[i].probe_thickness);
 
             // Save axis configuration

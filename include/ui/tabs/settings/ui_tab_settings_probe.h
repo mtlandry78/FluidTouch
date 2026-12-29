@@ -11,14 +11,14 @@ public:
     
     // Getters
     static int getDefaultFeedRate();
-    static int getDefaultMaxDistance();
-    static int getDefaultRetract();
+    static float getDefaultMaxDistance();
+    static float getDefaultRetract();
     static float getDefaultThickness();
     
     // Setters
     static void setDefaultFeedRate(int value);
-    static void setDefaultMaxDistance(int value);
-    static void setDefaultRetract(int value);
+    static void setDefaultMaxDistance(float value);
+    static void setDefaultRetract(float value);
     static void setDefaultThickness(float value);
     
     // Keyboard support
@@ -29,8 +29,8 @@ public:
 
 private:
     static int default_feed_rate;
-    static int default_max_distance;
-    static int default_retract;
+    static float default_max_distance;
+    static float default_retract;
     static float default_thickness;
 };
 

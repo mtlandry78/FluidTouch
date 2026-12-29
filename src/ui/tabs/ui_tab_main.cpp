@@ -273,21 +273,8 @@ void UITabMain::create(lv_obj_t *tab) {
 // ========== JOGGING ==========
 
 void UITabMain::loadStepValues() {
-    // Same comma-separated list the Control > Jog tab uses for XY
-    char buffer[64];
-    strncpy(buffer, UITabSettingsJog::getXYSteps(), sizeof(buffer) - 1);
-    buffer[sizeof(buffer) - 1] = '\0';
-
-    step_count = 0;
-    char *token = strtok(buffer, ",");
-    while (token != nullptr && step_count < MAX_STEPS) {
-        step_values[step_count++] = atof(token);
-        token = strtok(nullptr, ",");
-    }
-    if (step_count == 0) {
-        step_values[0] = 1.0f;
-        step_count = 1;
-    }
+    // Same list the Control > Jog tab uses for XY
+    step_count = UITabSettingsJog::getXYStepValues(step_values, MAX_STEPS);
 
     // Start on the configured default step (closest match)
     float default_step = UITabSettingsJog::getDefaultXYStep();

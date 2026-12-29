@@ -1,13 +1,15 @@
 #include "ui/tabs/settings/ui_tab_settings_probe.h"
 #include "ui/ui_theme.h"
 #include "ui/machine_config.h"
+#include "ui/ui_common.h"
+#include "ui/units.h"
 #include "config.h"
 #include <Preferences.h>
 
 // Static member initialization - default values
 int UITabSettingsProbe::default_feed_rate = 100;
-int UITabSettingsProbe::default_max_distance = 10;
-int UITabSettingsProbe::default_retract = 2;
+float UITabSettingsProbe::default_max_distance = 10;
+float UITabSettingsProbe::default_retract = 2;
 float UITabSettingsProbe::default_thickness = 0.0f;
 
 // Keyboard
@@ -25,6 +27,15 @@ static lv_obj_t *status_label = nullptr;
 static void btn_save_probe_event_handler(lv_event_t *e);
 static void btn_reset_event_handler(lv_event_t *e);
 static void textarea_focused_event_handler(lv_event_t *e);
+
+// Fill in the fields, in the units chosen in Settings > Units
+static void showValues(int feed, float distance, float retract, float thickness) {
+    char buf[32];
+    lv_textarea_set_text(ta_feed, Units::formatFeedEntry(buf, sizeof(buf), feed));
+    lv_textarea_set_text(ta_dist, Units::formatEntry(buf, sizeof(buf), distance));
+    lv_textarea_set_text(ta_retract, Units::formatEntry(buf, sizeof(buf), retract));
+    lv_textarea_set_text(ta_thickness, Units::formatEntry(buf, sizeof(buf), thickness));
+}
 
 void UITabSettingsProbe::create(lv_obj_t *tab) {
     // Store parent tab reference
@@ -54,81 +65,74 @@ void UITabSettingsProbe::create(lv_obj_t *tab) {
     
     // === Feed Rate ===
     lv_obj_t *lbl_feed = lv_label_create(tab);
-    lv_label_set_text(lbl_feed, "Feed Rate (mm/min):");
+    lv_label_set_text_fmt(lbl_feed, "Feed Rate (%s):", Units::feedUnit());
     lv_obj_set_style_text_font(lbl_feed, &lv_font_montserrat_18, 0);
     lv_obj_set_style_text_color(lbl_feed, UITheme::TEXT_LIGHT, 0);
     lv_obj_set_pos(lbl_feed, label_x, y_pos + 12);  // Align with text area content
     
     ta_feed = lv_textarea_create(tab);
-    lv_obj_set_size(ta_feed, 100, 40);
+    lv_obj_set_size(ta_feed, 130, 40);
     lv_obj_set_pos(ta_feed, field_x, y_pos);
     lv_textarea_set_one_line(ta_feed, true);
     lv_textarea_set_max_length(ta_feed, 6);
-    lv_textarea_set_accepted_chars(ta_feed, "0123456789");
+    lv_textarea_set_accepted_chars(ta_feed, Units::feedChars());
     lv_obj_set_style_text_font(ta_feed, &lv_font_montserrat_18, 0);
     lv_obj_add_event_cb(ta_feed, textarea_focused_event_handler, LV_EVENT_FOCUSED, nullptr);
-    char buf[16];
-    snprintf(buf, sizeof(buf), "%d", default_feed_rate);
-    lv_textarea_set_text(ta_feed, buf);
     y_pos += 50;
     
     // === Max Distance ===
     lv_obj_t *lbl_dist = lv_label_create(tab);
-    lv_label_set_text(lbl_dist, "Max Distance (mm):");
+    lv_label_set_text_fmt(lbl_dist, "Max Distance (%s):", Units::lengthUnit());
     lv_obj_set_style_text_font(lbl_dist, &lv_font_montserrat_18, 0);
     lv_obj_set_style_text_color(lbl_dist, UITheme::TEXT_LIGHT, 0);
     lv_obj_set_pos(lbl_dist, label_x, y_pos + 12);  // Align with text area content
     
     ta_dist = lv_textarea_create(tab);
-    lv_obj_set_size(ta_dist, 100, 40);
+    lv_obj_set_size(ta_dist, 130, 40);
     lv_obj_set_pos(ta_dist, field_x, y_pos);
     lv_textarea_set_one_line(ta_dist, true);
-    lv_textarea_set_max_length(ta_dist, 6);
-    lv_textarea_set_accepted_chars(ta_dist, "0123456789");
+    lv_textarea_set_max_length(ta_dist, 16);
+    lv_textarea_set_accepted_chars(ta_dist, Units::entryChars());
     lv_obj_set_style_text_font(ta_dist, &lv_font_montserrat_18, 0);
     lv_obj_add_event_cb(ta_dist, textarea_focused_event_handler, LV_EVENT_FOCUSED, nullptr);
-    snprintf(buf, sizeof(buf), "%d", default_max_distance);
-    lv_textarea_set_text(ta_dist, buf);
     y_pos += 50;
     
     // === Retract Distance ===
     lv_obj_t *lbl_retract = lv_label_create(tab);
-    lv_label_set_text(lbl_retract, "Retract (mm):");
+    lv_label_set_text_fmt(lbl_retract, "Retract (%s):", Units::lengthUnit());
     lv_obj_set_style_text_font(lbl_retract, &lv_font_montserrat_18, 0);
     lv_obj_set_style_text_color(lbl_retract, UITheme::TEXT_LIGHT, 0);
     lv_obj_set_pos(lbl_retract, label_x, y_pos + 12);  // Align with text area content
     
     ta_retract = lv_textarea_create(tab);
-    lv_obj_set_size(ta_retract, 100, 40);
+    lv_obj_set_size(ta_retract, 130, 40);
     lv_obj_set_pos(ta_retract, field_x, y_pos);
     lv_textarea_set_one_line(ta_retract, true);
-    lv_textarea_set_max_length(ta_retract, 6);
-    lv_textarea_set_accepted_chars(ta_retract, "0123456789");
+    lv_textarea_set_max_length(ta_retract, 16);
+    lv_textarea_set_accepted_chars(ta_retract, Units::entryChars());
     lv_obj_set_style_text_font(ta_retract, &lv_font_montserrat_18, 0);
     lv_obj_add_event_cb(ta_retract, textarea_focused_event_handler, LV_EVENT_FOCUSED, nullptr);
-    snprintf(buf, sizeof(buf), "%d", default_retract);
-    lv_textarea_set_text(ta_retract, buf);
     y_pos += 50;
     
     // === Probe Thickness ===
     lv_obj_t *lbl_thickness = lv_label_create(tab);
-    lv_label_set_text(lbl_thickness, "Probe Thickness (mm):");
+    lv_label_set_text_fmt(lbl_thickness, "Probe Thickness (%s):", Units::lengthUnit());
     lv_obj_set_style_text_font(lbl_thickness, &lv_font_montserrat_18, 0);
     lv_obj_set_style_text_color(lbl_thickness, UITheme::TEXT_LIGHT, 0);
     lv_obj_set_pos(lbl_thickness, label_x, y_pos + 12);  // Align with text area content
     
     ta_thickness = lv_textarea_create(tab);
-    lv_obj_set_size(ta_thickness, 100, 40);
+    lv_obj_set_size(ta_thickness, 130, 40);
     lv_obj_set_pos(ta_thickness, field_x, y_pos);
     lv_textarea_set_one_line(ta_thickness, true);
-    lv_textarea_set_max_length(ta_thickness, 8);
-    lv_textarea_set_accepted_chars(ta_thickness, "0123456789.");
+    lv_textarea_set_max_length(ta_thickness, 16);
+    lv_textarea_set_accepted_chars(ta_thickness, Units::entryChars());
     lv_obj_set_style_text_font(ta_thickness, &lv_font_montserrat_18, 0);
     lv_obj_add_event_cb(ta_thickness, textarea_focused_event_handler, LV_EVENT_FOCUSED, nullptr);
-    snprintf(buf, sizeof(buf), "%.1f", default_thickness);
-    lv_textarea_set_text(ta_thickness, buf);
     y_pos += 50;
     
+    showValues(default_feed_rate, default_max_distance, default_retract, default_thickness);
+
     // === Action Buttons (positioned at bottom with 20px margins) ===
     // Save button
     lv_obj_t *btn_save = lv_button_create(tab);
@@ -173,9 +177,9 @@ void UITabSettingsProbe::loadPreferences() {
         
         Serial.printf("Probe settings loaded for machine %d:\n", machineIndex);
         Serial.printf("  Feed Rate: %d mm/min\n", default_feed_rate);
-        Serial.printf("  Max Distance: %d mm\n", default_max_distance);
-        Serial.printf("  Retract: %d mm\n", default_retract);
-        Serial.printf("  Thickness: %.1f mm\n", default_thickness);
+        Serial.printf("  Max Distance: %g mm\n", default_max_distance);
+        Serial.printf("  Retract: %g mm\n", default_retract);
+        Serial.printf("  Thickness: %g mm\n", default_thickness);
     } else {
         Serial.println("Failed to load machine config, using defaults");
     }
@@ -201,14 +205,14 @@ void UITabSettingsProbe::savePreferences() {
 
 // Getters
 int UITabSettingsProbe::getDefaultFeedRate() { return default_feed_rate; }
-int UITabSettingsProbe::getDefaultMaxDistance() { return default_max_distance; }
-int UITabSettingsProbe::getDefaultRetract() { return default_retract; }
+float UITabSettingsProbe::getDefaultMaxDistance() { return default_max_distance; }
+float UITabSettingsProbe::getDefaultRetract() { return default_retract; }
 float UITabSettingsProbe::getDefaultThickness() { return default_thickness; }
 
 // Setters
 void UITabSettingsProbe::setDefaultFeedRate(int value) { default_feed_rate = value; }
-void UITabSettingsProbe::setDefaultMaxDistance(int value) { default_max_distance = value; }
-void UITabSettingsProbe::setDefaultRetract(int value) { default_retract = value; }
+void UITabSettingsProbe::setDefaultMaxDistance(float value) { default_max_distance = value; }
+void UITabSettingsProbe::setDefaultRetract(float value) { default_retract = value; }
 void UITabSettingsProbe::setDefaultThickness(float value) { default_thickness = value; }
 
 // Textarea focused event handler - show keyboard
@@ -224,13 +228,15 @@ void UITabSettingsProbe::showKeyboard(lv_obj_t *ta) {
         lv_obj_set_size(keyboard, SCREEN_WIDTH, 220);
         lv_obj_align(keyboard, LV_ALIGN_BOTTOM_MID, 0, 0);
         lv_obj_set_style_text_font(keyboard, &lv_font_montserrat_20, 0);  // Larger font for better visibility
-        lv_keyboard_set_mode(keyboard, LV_KEYBOARD_MODE_NUMBER);  // All probe settings are numeric
         lv_obj_add_event_cb(keyboard, [](lv_event_t *e) { UITabSettingsProbe::hideKeyboard(); }, LV_EVENT_READY, nullptr);
         lv_obj_add_event_cb(keyboard, [](lv_event_t *e) { UITabSettingsProbe::hideKeyboard(); }, LV_EVENT_CANCEL, nullptr);
         if (parent_tab) {
             lv_obj_add_event_cb(parent_tab, [](lv_event_t *e) { UITabSettingsProbe::hideKeyboard(); }, LV_EVENT_CLICKED, nullptr);
         }
     }
+    
+    if (ta != ta_feed && Units::imperial()) UICommon::setInchKeyboard(keyboard);  // Has ' " / and space
+    else lv_keyboard_set_mode(keyboard, LV_KEYBOARD_MODE_NUMBER);
     
     // Enable scrolling on parent tab and add extra padding at bottom for keyboard (every time keyboard is shown)
     if (parent_tab) {
@@ -281,61 +287,60 @@ void UITabSettingsProbe::hideKeyboard() {
     }
 }
 
+static void showStatus(const char *text, lv_color_t color) {
+    if (!status_label) return;
+    lv_label_set_text(status_label, text);
+    lv_obj_set_style_text_color(status_label, color, 0);
+}
+
+static bool readLength(lv_obj_t *ta, const char *field, float *mm, float min, float max) {
+    if (!Units::readEntry(lv_textarea_get_text(ta), mm)) {
+        char message[96];
+        snprintf(message, sizeof(message), "Not saved. %s: %s", field,
+                 Units::imperial() ? "use a length like 1/4 or 0.25" : "not a number");
+        showStatus(message, UITheme::UI_WARNING);
+        return false;
+    }
+    *mm = constrain(*mm, min, max);
+    return true;
+}
+
 // Save button event handler
 static void btn_save_probe_event_handler(lv_event_t *e) {
-    lv_event_code_t code = lv_event_get_code(e);
-    if (code == LV_EVENT_CLICKED) {
-        // Read values from text areas
-        const char *feed_text = lv_textarea_get_text(ta_feed);
-        const char *dist_text = lv_textarea_get_text(ta_dist);
-        const char *retract_text = lv_textarea_get_text(ta_retract);
-        const char *thickness_text = lv_textarea_get_text(ta_thickness);
-        
-        // Validate and update
-        int feed_val = atoi(feed_text);
-        int dist_val = atoi(dist_text);
-        int retract_val = atoi(retract_text);
-        float thickness_val = atof(thickness_text);
-        
-        // Clamp to reasonable ranges
-        if (feed_val < 10) feed_val = 10;
-        if (feed_val > 5000) feed_val = 5000;
-        if (dist_val < 1) dist_val = 1;
-        if (dist_val > 500) dist_val = 500;
-        if (retract_val < 0) retract_val = 0;
-        if (retract_val > 100) retract_val = 100;
-        if (thickness_val < 0.0f) thickness_val = 0.0f;
-        if (thickness_val > 100.0f) thickness_val = 100.0f;
-        
-        UITabSettingsProbe::setDefaultFeedRate(feed_val);
-        UITabSettingsProbe::setDefaultMaxDistance(dist_val);
-        UITabSettingsProbe::setDefaultRetract(retract_val);
-        UITabSettingsProbe::setDefaultThickness(thickness_val);
-        
-        UITabSettingsProbe::savePreferences();
-        
-        if (status_label != nullptr) {
-            lv_label_set_text(status_label, "Settings saved!");
-            lv_obj_set_style_text_color(status_label, UITheme::UI_SUCCESS, 0);
-        }
-        Serial.println("Probe settings saved");
+    if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
+
+    // Read everything before anything is stored
+    int feed = UITabSettingsProbe::getDefaultFeedRate();
+    float distance = UITabSettingsProbe::getDefaultMaxDistance();
+    float retract = UITabSettingsProbe::getDefaultRetract();
+    float thickness = UITabSettingsProbe::getDefaultThickness();
+    if (!Units::readFeedEntry(lv_textarea_get_text(ta_feed), &feed)) {
+        showStatus("Not saved. Feed Rate: not a number", UITheme::UI_WARNING);
+        return;
     }
+    feed = constrain(feed, 10, 5000);
+    if (!readLength(ta_dist, "Max Distance", &distance, 1, 500) || !readLength(ta_retract, "Retract", &retract, 0, 100) ||
+        !readLength(ta_thickness, "Probe Thickness", &thickness, 0, 100)) {
+        return;
+    }
+
+    UITabSettingsProbe::setDefaultFeedRate(feed);
+    UITabSettingsProbe::setDefaultMaxDistance(distance);
+    UITabSettingsProbe::setDefaultRetract(retract);
+    UITabSettingsProbe::setDefaultThickness(thickness);
+    UITabSettingsProbe::savePreferences();
+
+    showValues(feed, distance, retract, thickness);  // In case a value was out of range
+    showStatus("Settings saved!", UITheme::UI_SUCCESS);
+    Serial.println("Probe settings saved");
 }
 
 // Reset to defaults button event handler
 static void btn_reset_event_handler(lv_event_t *e) {
-    lv_event_code_t code = lv_event_get_code(e);
-    if (code == LV_EVENT_CLICKED) {
-        // Reset to hardcoded defaults
-        lv_textarea_set_text(ta_feed, "100");
-        lv_textarea_set_text(ta_dist, "10");
-        lv_textarea_set_text(ta_retract, "2");
-        lv_textarea_set_text(ta_thickness, "0.0");
-        
-        if (status_label != nullptr) {
-            lv_label_set_text(status_label, "Reset to defaults (not saved)");
-            lv_obj_set_style_text_color(status_label, UITheme::UI_INFO, 0);
-        }
-        Serial.println("Probe settings reset to defaults");
-    }
+    if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
+
+    if (Units::imperial()) showValues(100, 12.7f, 1.5875f, 0);  // 1/2" and 1/16"
+    else showValues(100, 10, 2, 0);
+    showStatus("Reset to defaults (not saved)", UITheme::UI_INFO);
+    Serial.println("Probe settings reset to defaults");
 }

@@ -81,11 +81,11 @@ void UITabSettingsUnits::create(lv_obj_t *tab) {
 
     lv_obj_t *help = lv_label_create(tab);
     lv_label_set_text(help,
-        "Positions, jog buttons, feed rates and job sizes use the units chosen here.\n\n"
-        "With inches, the jog buttons move 1', 1\", 1/4\" and smaller. The step sizes\n"
-        "in Settings > Jog are for millimeters only, so they are not used.\n\n"
-        "Numbers you type in Settings > Jog, Settings > Probe and the Probe page\n"
-        "are always millimeters.\n\n"
+        "Lengths and feed rates show in the units chosen here, and you type them\n"
+        "that way too, also in Settings > Jog, Settings > Probe and the Probe page.\n\n"
+        "With inches you can type 1/4, 0.25, 3 1/2 or 1' 6. A number without\n"
+        "a mark is inches.\n\n"
+        "Inches and millimeters each have their own jog step list.\n\n"
         "G-code files cut the same size either way.");
     lv_obj_set_style_text_font(help, &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_color(help, UITheme::TEXT_MEDIUM, 0);

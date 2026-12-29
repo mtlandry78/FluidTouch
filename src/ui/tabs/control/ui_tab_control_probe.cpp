@@ -145,17 +145,17 @@ void UITabControlProbe::create(lv_obj_t *parent) {
     feed_input_ptr = lv_textarea_create(parent);
     lv_textarea_set_one_line(feed_input_ptr, true);
     lv_obj_set_style_text_font(feed_input_ptr, &lv_font_montserrat_18, 0);  // Increased from 14pt
-    char buf[16];
-    snprintf(buf, sizeof(buf), "%d", UITabSettingsProbe::getDefaultFeedRate());
+    char buf[32];
+    Units::formatFeedEntry(buf, sizeof(buf), UITabSettingsProbe::getDefaultFeedRate());
     lv_textarea_set_text(feed_input_ptr, buf);
-    lv_textarea_set_accepted_chars(feed_input_ptr, "0123456789");  // Integers only
+    lv_textarea_set_accepted_chars(feed_input_ptr, Units::feedChars());
     lv_obj_set_size(feed_input_ptr, 120, 45);  // Wider and taller for 18pt font
     lv_obj_set_pos(feed_input_ptr, 420, 45);  // Shifted left by 30px
     lv_obj_clear_flag(feed_input_ptr, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(feed_input_ptr, textarea_focused_event_handler, LV_EVENT_FOCUSED, nullptr);
     
     lv_obj_t* feed_unit = lv_label_create(parent);
-    lv_label_set_text(feed_unit, "mm/min");
+    lv_label_set_text(feed_unit, Units::feedUnit());
     lv_obj_set_style_text_font(feed_unit, &lv_font_montserrat_18, 0);  // Increased from 14pt
     lv_obj_set_style_text_color(feed_unit, UITheme::TEXT_LIGHT, 0);
     lv_obj_set_pos(feed_unit, 550, 56);  // Vertically centered with 45px field
@@ -170,16 +170,16 @@ void UITabControlProbe::create(lv_obj_t *parent) {
     dist_input_ptr = lv_textarea_create(parent);
     lv_textarea_set_one_line(dist_input_ptr, true);
     lv_obj_set_style_text_font(dist_input_ptr, &lv_font_montserrat_18, 0);  // Increased from 14pt
-    snprintf(buf, sizeof(buf), "%d", UITabSettingsProbe::getDefaultMaxDistance());
+    Units::formatEntry(buf, sizeof(buf), UITabSettingsProbe::getDefaultMaxDistance());
     lv_textarea_set_text(dist_input_ptr, buf);
-    lv_textarea_set_accepted_chars(dist_input_ptr, "0123456789");  // Integers only
+    lv_textarea_set_accepted_chars(dist_input_ptr, Units::entryChars());
     lv_obj_set_size(dist_input_ptr, 120, 45);  // Wider and taller for 18pt font
     lv_obj_set_pos(dist_input_ptr, 420, 100);  // Shifted left by 30px
     lv_obj_clear_flag(dist_input_ptr, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(dist_input_ptr, textarea_focused_event_handler, LV_EVENT_FOCUSED, nullptr);
     
     lv_obj_t* dist_unit = lv_label_create(parent);
-    lv_label_set_text(dist_unit, "mm");
+    lv_label_set_text(dist_unit, Units::lengthUnit());
     lv_obj_set_style_text_font(dist_unit, &lv_font_montserrat_18, 0);  // Increased from 14pt
     lv_obj_set_style_text_color(dist_unit, UITheme::TEXT_LIGHT, 0);
     lv_obj_set_pos(dist_unit, 550, 111);  // Vertically centered with field
@@ -194,16 +194,16 @@ void UITabControlProbe::create(lv_obj_t *parent) {
     retract_input_ptr = lv_textarea_create(parent);
     lv_textarea_set_one_line(retract_input_ptr, true);
     lv_obj_set_style_text_font(retract_input_ptr, &lv_font_montserrat_18, 0);  // Increased from 14pt
-    snprintf(buf, sizeof(buf), "%d", UITabSettingsProbe::getDefaultRetract());
+    Units::formatEntry(buf, sizeof(buf), UITabSettingsProbe::getDefaultRetract());
     lv_textarea_set_text(retract_input_ptr, buf);
-    lv_textarea_set_accepted_chars(retract_input_ptr, "0123456789");  // Integers only
+    lv_textarea_set_accepted_chars(retract_input_ptr, Units::entryChars());
     lv_obj_set_size(retract_input_ptr, 120, 45);  // Wider and taller for 18pt font
     lv_obj_set_pos(retract_input_ptr, 420, 155);  // Shifted left by 30px
     lv_obj_clear_flag(retract_input_ptr, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(retract_input_ptr, textarea_focused_event_handler, LV_EVENT_FOCUSED, nullptr);
     
     lv_obj_t* retract_unit = lv_label_create(parent);
-    lv_label_set_text(retract_unit, "mm");
+    lv_label_set_text(retract_unit, Units::lengthUnit());
     lv_obj_set_style_text_font(retract_unit, &lv_font_montserrat_18, 0);  // Increased from 14pt
     lv_obj_set_style_text_color(retract_unit, UITheme::TEXT_LIGHT, 0);
     lv_obj_set_pos(retract_unit, 550, 166);  // Vertically centered with field
@@ -218,16 +218,16 @@ void UITabControlProbe::create(lv_obj_t *parent) {
     thickness_input_ptr = lv_textarea_create(parent);
     lv_textarea_set_one_line(thickness_input_ptr, true);
     lv_obj_set_style_text_font(thickness_input_ptr, &lv_font_montserrat_18, 0);  // Increased from 14pt
-    snprintf(buf, sizeof(buf), "%.1f", UITabSettingsProbe::getDefaultThickness());
+    Units::formatEntry(buf, sizeof(buf), UITabSettingsProbe::getDefaultThickness());
     lv_textarea_set_text(thickness_input_ptr, buf);
-    lv_textarea_set_accepted_chars(thickness_input_ptr, "0123456789.");  // Allow decimal point
+    lv_textarea_set_accepted_chars(thickness_input_ptr, Units::entryChars());
     lv_obj_set_size(thickness_input_ptr, 120, 45);  // Wider and taller for 18pt font
     lv_obj_set_pos(thickness_input_ptr, 420, 210);  // Shifted left by 30px
     lv_obj_clear_flag(thickness_input_ptr, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(thickness_input_ptr, textarea_focused_event_handler, LV_EVENT_FOCUSED, nullptr);
     
     lv_obj_t* thickness_unit = lv_label_create(parent);
-    lv_label_set_text(thickness_unit, "mm");
+    lv_label_set_text(thickness_unit, Units::lengthUnit());
     lv_obj_set_style_text_font(thickness_unit, &lv_font_montserrat_18, 0);  // Increased from 14pt
     lv_obj_set_style_text_color(thickness_unit, UITheme::TEXT_LIGHT, 0);
     lv_obj_set_pos(thickness_unit, 550, 221);  // Vertically centered with field
@@ -312,27 +312,27 @@ void UITabControlProbe::executeProbe(char axis, char direction, bool checkWcsLoc
         return;
     }
     
-    // Store which axis is being probed for result filtering
-    last_probed_axis = axis;
-    
-    // Read parameters from input fields
-    const char* feed_text = lv_textarea_get_text(feed_input_ptr);
-    const char* dist_text = lv_textarea_get_text(dist_input_ptr);
-    const char* retract_text = lv_textarea_get_text(retract_input_ptr);
-    const char* thickness_text = lv_textarea_get_text(thickness_input_ptr);
-    
-    float feed_rate = atof(feed_text);
-    float max_dist = atof(dist_text);
-    float retract = atof(retract_text);
-    float thickness = atof(thickness_text);
-    
-    // Validate inputs
-    if (feed_rate <= 0 || max_dist <= 0) {
+    // Read the input fields. A field that wasn't edited gives the exact setting.
+    int feed_rate = UITabSettingsProbe::getDefaultFeedRate();
+    float max_dist = UITabSettingsProbe::getDefaultMaxDistance();
+    float retract = UITabSettingsProbe::getDefaultRetract();
+    float thickness = UITabSettingsProbe::getDefaultThickness();
+    const char *invalid = nullptr;
+    if (!Units::readFeedEntry(lv_textarea_get_text(feed_input_ptr), &feed_rate) || feed_rate <= 0) invalid = "feed rate";
+    else if (!Units::readEntry(lv_textarea_get_text(dist_input_ptr), &max_dist) || max_dist <= 0) invalid = "max distance";
+    else if (!Units::readEntry(lv_textarea_get_text(retract_input_ptr), &retract)) invalid = "retract";
+    else if (!Units::readEntry(lv_textarea_get_text(thickness_input_ptr), &thickness)) invalid = "probe thickness";
+    if (invalid) {
         if (results_text) {
-            lv_textarea_set_text(results_text, "Error: Invalid feed rate or distance");
+            char message[64];
+            snprintf(message, sizeof(message), "Error: Invalid %s", invalid);
+            lv_textarea_set_text(results_text, message);
         }
         return;
     }
+    
+    // Store which axis is being probed for result filtering
+    last_probed_axis = axis;
     
     // Update result text to show probing in progress
     if (results_text) {
@@ -353,7 +353,7 @@ void UITabControlProbe::executeProbe(char axis, char direction, bool checkWcsLoc
     // P makes FluidNC set the axis zero from the contact point. Always send it: without
     // P the probe touches off but leaves the zero where it was, also with thickness 0.
     char command[128];
-    snprintf(command, sizeof(command), "G38.2 %c%.1f F%.0f P%.3f\n", 
+    snprintf(command, sizeof(command), "G38.2 %c%.3f F%d P%.3f\n", 
              axis, (direction == '-' ? -max_dist : max_dist), feed_rate, thickness);
     
     Serial.printf("Probe: Sending command: %s\n", command);
@@ -366,7 +366,7 @@ void UITabControlProbe::executeProbe(char axis, char direction, bool checkWcsLoc
         
         // Still in G91 mode from probe setup, send retract move
         char retract_command[64];
-        snprintf(retract_command, sizeof(retract_command), "G0 %c%c%.2f\n", 
+        snprintf(retract_command, sizeof(retract_command), "G0 %c%c%.3f\n", 
                  axis, retract_sign, retract);
         Serial.printf("Probe: Sending retract: %s", retract_command);
         FluidNCClient::sendCommand(retract_command);
@@ -406,13 +406,16 @@ void UITabControlProbe::updateResult(float x, float y, float z, bool success) {
                 axis_name = "Z";
                 axis_value = z;
                 break;
-            default:
+            default: {
                 // Fallback: show all axes if unknown (compact 2-line format)
-                snprintf(result, sizeof(result), 
-                        "SUCCESS\nX:%.3f Y:%.3f Z:%.3f", 
-                        x, y, z);
+                char text_x[24], text_y[24], text_z[24];
+                snprintf(result, sizeof(result), "SUCCESS\nX:%s Y:%s Z:%s",
+                         Units::format(text_x, sizeof(text_x), x),
+                         Units::format(text_y, sizeof(text_y), y),
+                         Units::format(text_z, sizeof(text_z), z));
                 lv_textarea_set_text(results_text, result);
                 return;
+            }
         }
         
         // Compact 2-line format
@@ -441,13 +444,15 @@ void UITabControlProbe::showKeyboard(lv_obj_t *ta) {
         lv_obj_set_size(keyboard, SCREEN_WIDTH, 220);
         lv_obj_align(keyboard, LV_ALIGN_BOTTOM_MID, 0, 0);
         lv_obj_set_style_text_font(keyboard, &lv_font_montserrat_20, 0);  // Larger font for better visibility
-        lv_keyboard_set_mode(keyboard, LV_KEYBOARD_MODE_NUMBER);  // Numeric keyboard for probe parameters
         lv_obj_add_event_cb(keyboard, [](lv_event_t *e) { UITabControlProbe::hideKeyboard(); }, LV_EVENT_READY, nullptr);
         lv_obj_add_event_cb(keyboard, [](lv_event_t *e) { UITabControlProbe::hideKeyboard(); }, LV_EVENT_CANCEL, nullptr);
         if (parent_tab) {
             lv_obj_add_event_cb(parent_tab, [](lv_event_t *e) { UITabControlProbe::hideKeyboard(); }, LV_EVENT_CLICKED, nullptr);
         }
     }
+    
+    if (ta != feed_input_ptr && Units::imperial()) UICommon::setInchKeyboard(keyboard);  // Has ' " / and space
+    else lv_keyboard_set_mode(keyboard, LV_KEYBOARD_MODE_NUMBER);
     
     // Enable scrolling on parent tab and add extra padding at bottom for keyboard (every time keyboard is shown)
     if (parent_tab) {
